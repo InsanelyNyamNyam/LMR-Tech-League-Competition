@@ -109,5 +109,6 @@ async def table(request: Request, domain: str = Query(..., pattern=r"^\d{4}$"), 
     _rate_limit(request)
     return await bps.debug_table(domain, year)
 
-
+STATIC_DIR = Path(__file__).resolve().parent.parent
+app.mount("/", StaticFiles(directory=STATIC_DIR, html=True), name="static")
 
