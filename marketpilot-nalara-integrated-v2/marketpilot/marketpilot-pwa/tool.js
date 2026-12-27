@@ -162,7 +162,11 @@ async function queryOverpass(ql,url,ctrl){
     const t0 = Date.now();
     try{
       const res = await fetch(url,{method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8"},body:ql,signal:tc.signal});
-      if(!res.ok) throw new Error(`Overpass HTTP ${res.status}${res.statusText ? " ("+res.statusText+")" : ""}`);
+      if(!res.ok){
+        let detail = "";
+        try{ const j = await res.json(); detail = j && j.error ? ` - ${j.error}` : ""; }catch{}
+        throw new Error(`Overpass HTTP ${res.status}${res.statusText ? " ("+res.statusText+")" : ""}${detail}`);
+      }
       return await res.json();
     }catch(err){
       if(ctrl.signal.aborted) throw abortErr();
@@ -185,7 +189,8 @@ $("btnScanOverpass").addEventListener("click", async () => {
   if(!navigator.onLine) return showError("Tidak ada koneksi internet. Sambungkan dulu, lalu pindai lagi.");
   state.lat = parseFloat($("latInput").value); state.lon = parseFloat($("lonInput").value);
   state.radius = parseInt($("radiusInput").value,10) || 1000;
-  const tag = $("categorySelect").value, endpoint = $("overpassEndpoint").value;
+  const tag = $("categorySelect").value;
+  const endpoint = `${API_BASE}/api/overpass`;
   if(Number.isNaN(state.lat) || Number.isNaN(state.lon)) return showError("Latitude atau longitude tidak valid.");
   syncRegion();                                    // isi provinsi, kabupaten/kota, jenis dari titik pindai (paralel dengan Overpass)
 
