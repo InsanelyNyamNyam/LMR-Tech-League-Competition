@@ -18,9 +18,33 @@ const NAV = [["beranda", "Beranda", "Beranda", '<path d="M3 11l9-8 9 8v10H3z"/>'
   ["strategi", "Strategi AI", "Strategi", '<circle cx="12" cy="12" r="9"/><path d="M9 12l2 2 4-4"/>'], ["akun", "Akun", "Akun", '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 15-5 16 0"/>']];
 const LBL = Object.fromEntries(NAV.map((n) => [n[0], n[1]]));
 const LOGO = '<svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#101828" stroke="#344054"/><circle cx="16" cy="16" r="9" fill="none" stroke="#22D3EE" stroke-width="2.4"/><circle cx="16" cy="16" r="3.2" fill="#635BFF"/></svg>MarketPilot';
-["logoA", "logoO", "logoS", "logoT"].forEach((id) => { $(id).innerHTML = LOGO; });
+["logoA", "logoO", "logoS", "logoT"].forEach((id) => { const el = $(id); if (el) el.innerHTML = LOGO; });
 $("sideNav").innerHTML = NAV.map((n) => `<a href="#/${n[0]}" data-nav="${n[0]}">${ico(n[3])}${n[1]}</a>`).join("");
-$("bNav").innerHTML = NAV.map((n) => `<a href="#/${n[0]}" data-nav="${n[0]}">${ico(n[3])}${n[2]}</a>`).join("");
+
+// Bottom navbar mobile: 4 menu utama + 1 tombol Menu (buka side drawer)
+const MOBILE_MAIN = ["beranda", "analisis", "laporan", "akun"];
+const mobileLinks = NAV
+  .filter((n) => MOBILE_MAIN.includes(n[0]))
+  .map((n) => `<a href="#/${n[0]}" data-nav="${n[0]}">${ico(n[3])}${n[2]}</a>`)
+  .join("");
+const moreBtn = `<button type="button" id="bNavMore" aria-expanded="false" aria-controls="sideDrawer">${ico('<path d="M4 6h16M4 12h16M4 18h16"/>')}<span>Menu</span></button>`;
+$("bNav").innerHTML = mobileLinks + moreBtn;
+
+// Side drawer mobile
+const sideDrawer = $("sideDrawer");
+const sideBackdrop = $("sideBackdrop");
+function toggleDrawer(open) {
+  if (!sideDrawer || !sideBackdrop) return;
+  const isOpen = open ?? !sideDrawer.classList.contains("open");
+  sideDrawer.classList.toggle("open", isOpen);
+  sideBackdrop.hidden = !isOpen;
+  const btn = $("bNavMore");
+  if (btn) btn.setAttribute("aria-expanded", String(isOpen));
+}
+$("bNavMore")?.addEventListener("click", () => toggleDrawer());
+sideBackdrop?.addEventListener("click", () => toggleDrawer(false));
+$("sideNav").addEventListener("click", (e) => { if (e.target.closest("a")) toggleDrawer(false); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") toggleDrawer(false); });
 
 const fmtN = (n) => n.toLocaleString("id-ID", { maximumFractionDigits: 1 });
 const fdate = (iso) => new Date(iso).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" });
@@ -95,7 +119,7 @@ $("authForm").addEventListener("submit", (e) => {
   chk($("a_pw").value.length >= (su ? 8 : 1), "a_pw", su ? "Kata sandi minimal 8 karakter." : "Isi kata sandi.");
   if (su) { chk($("a_pw2").value === $("a_pw").value, "a_pw2", "Kata sandi tidak sama."); chk($("a_terms").checked, "a_terms", "Centang persetujuan untuk melanjutkan."); }
   if (f) { $(f).focus(); return; }
-  login({ name: su ? $("a_name").value.trim() : nameFromMail(mail), email: mail });   // tanpa cek akun: hanya tampilan
+  login({ name: su ? $("a_name").value.trim() : nameFromMail(mail), email: mail });
 });
 $("authG").onclick = () => login({ name: "Pengguna Google", email: "pengguna@contoh.id" });
 $("pwTog").onclick = () => { const p = $("a_pw"), show = p.type === "password"; p.type = show ? "text" : "password"; $("pwTog").setAttribute("aria-pressed", String(show)); $("pwTog").setAttribute("aria-label", show ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"); };
@@ -319,6 +343,7 @@ function route() {
   else if (!b) r = "mulai"; else if (!LBL[r] && r !== "mulai") r = "beranda";
   if (location.hash !== "#/" + r) history.replaceState(null, "", "#/" + r);
   closeMenus();
+  toggleDrawer(false);
   const auth = r === "masuk" || r === "daftar", onb = r === "mulai";
   $("auth").hidden = !auth; $("onb").hidden = !onb; $("app").hidden = auth || onb;
   document.title = (auth ? (r === "daftar" ? "Buat akun" : "Masuk") : onb ? "Atur usaha" : LBL[r]) + " · MarketPilot";
