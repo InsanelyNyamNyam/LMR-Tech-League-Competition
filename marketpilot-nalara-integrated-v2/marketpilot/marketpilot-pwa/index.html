@@ -52,7 +52,7 @@
 
 <!-- ===== ONBOARDING USAHA ===== -->
 <section id="onb" class="onb" hidden>
-  <header><span class="logo" id="logoO"></span>
+  <header><a class="logo" id="logoO" href="#/beranda" aria-label="Kembali ke Beranda" style="text-decoration:none;color:inherit"></a>
     <ol class="stp" id="stp" aria-label="Langkah pengaturan usaha"><li><span>1</span><b class="lb">Identitas</b></li><li><span>2</span><b class="lb">Lokasi</b></li><li><span>3</span><b class="lb">Karakteristik</b></li><li><span>4</span><b class="lb">Konfirmasi</b></li></ol>
     <span class="muted" id="obSave">Tersimpan di perangkat ini</span></header>
   <div class="obb one" data-s="1"><div class="stack"><div><h1>Ceritakan usahamu</h1><p class="muted">Dipakai untuk memilih jenis kompetitor yang dipindai.</p></div>
@@ -84,10 +84,15 @@
 
 <!-- ===== APLIKASI ===== -->
 <div id="app" class="shell" hidden>
-  <aside class="side"><span class="logo" id="logoS"></span><nav id="sideNav" aria-label="Menu utama"></nav><div class="bizchip" id="sideBiz"></div></aside>
+  <aside class="side" id="sideDrawer">
+    <a class="logo" id="logoS" href="#/beranda" aria-label="Kembali ke Beranda" style="text-decoration:none;color:inherit"></a>
+    <nav id="sideNav" aria-label="Menu utama"></nav>
+    <div class="bizchip" id="sideBiz"></div>
+  </aside>
+  <div class="side-backdrop" id="sideBackdrop" hidden></div>
   <div class="mainc">
     <header class="tb">
-      <span class="logo tbl" id="logoT"></span>
+      <a class="logo tbl" id="logoT" href="#/beranda" aria-label="Kembali ke Beranda" style="text-decoration:none;color:inherit"></a>
       <form id="tbSearch" role="search"><label class="sr" for="tbq">Cari laporan</label><input id="tbq" type="search" placeholder="Cari laporan" /></form>
       <span class="sp"></span>
       <button class="ib" id="thBtn" type="button" aria-label="Ganti tema"><svg class="ic-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 13A9 9 0 1111 3a7 7 0 0010 10z"/></svg><svg class="ic-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
@@ -319,11 +324,10 @@
       <div><b id="scanRadius">1000 m</b>radius</div>
       <div><b id="scanCat">–</b>jenis usaha</div>
     </div>
-        <button id="btnCancelScan" class="btn d" type="button">Batalkan pemindaian</button>
+    <button id="btnCancelScan" class="btn d" type="button">Batalkan pemindaian</button>
   </div>
 </div>
 
-</div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 <script src="demography.js"></script>
 <script src="tool.js"></script>
