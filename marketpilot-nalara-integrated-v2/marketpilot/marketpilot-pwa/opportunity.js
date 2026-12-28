@@ -37,8 +37,8 @@
     return [...document.querySelectorAll("#productRows .mp-row-prod")].map((row) => ({
       name: row.querySelector(".product-name")?.value.trim() || "Produk tanpa nama",
       price: Math.max(0, Number(row.querySelector(".product-price")?.value) || 0),
-      hpp: Math.max(0, Number(row.product-hpp")?.value) || 0,
-      units: Math.max(0, Number(row.product-units")?.value) || 0,
+      hpp: Math.max(0, Number(row.querySelector(".product-hpp")?.value) || 0),
+      units: Math.max(0, Number(row.querySelector(".product-units")?.value) || 0),
     })).filter((p) => p.price > 0 && p.units > 0);
   }
 
