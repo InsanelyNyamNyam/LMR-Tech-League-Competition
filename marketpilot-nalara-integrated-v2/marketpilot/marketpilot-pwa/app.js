@@ -1,5 +1,4 @@
-/* MarketPilot shell: login (tampilan saja), onboarding, navigasi, tema, laporan.
-   Logika alat (pindai, BPS, skor, agen) ada di tool.js dan dipakai apa adanya. */
+/* MarketPilot shell: login (tampilan saja), onboarding, navigasi, tema, laporan. */
 (() => {
 "use strict";
 const q = (s, r = document) => r.querySelector(s), qa = (s, r = document) => [...r.querySelectorAll(s)];
@@ -21,18 +20,12 @@ const LOGO = '<svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"
 ["logoA", "logoO", "logoS", "logoT"].forEach((id) => { const el = $(id); if (el) el.innerHTML = LOGO; });
 $("sideNav").innerHTML = NAV.map((n) => `<a href="#/${n[0]}" data-nav="${n[0]}">${ico(n[3])}${n[1]}</a>`).join("");
 
-// Bottom navbar mobile: 4 menu utama + 1 tombol Menu (buka side drawer)
 const MOBILE_MAIN = ["beranda", "analisis", "laporan", "akun"];
-const mobileLinks = NAV
-  .filter((n) => MOBILE_MAIN.includes(n[0]))
-  .map((n) => `<a href="#/${n[0]}" data-nav="${n[0]}">${ico(n[3])}${n[2]}</a>`)
-  .join("");
+const mobileLinks = NAV.filter((n) => MOBILE_MAIN.includes(n[0])).map((n) => `<a href="#/${n[0]}" data-nav="${n[0]}">${ico(n[3])}${n[2]}</a>`).join("");
 const moreBtn = `<button type="button" id="bNavMore" aria-expanded="false" aria-controls="sideDrawer">${ico('<path d="M4 6h16M4 12h16M4 18h16"/>')}<span>Menu</span></button>`;
 $("bNav").innerHTML = mobileLinks + moreBtn;
 
-// Side drawer mobile
-const sideDrawer = $("sideDrawer");
-const sideBackdrop = $("sideBackdrop");
+const sideDrawer = $("sideDrawer"), sideBackdrop = $("sideBackdrop");
 function toggleDrawer(open) {
   if (!sideDrawer || !sideBackdrop) return;
   const isOpen = open ?? !sideDrawer.classList.contains("open");
@@ -54,7 +47,6 @@ const nameFromMail = (m) => m.split("@")[0].replace(/[._-]+/g, " ").replace(/\b\
 const dist = (a, b, c, d) => { const R = 6371000, r = Math.PI / 180, x = (c - a) * r, y = (d - b) * r, h = Math.sin(x / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin(y / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
 const user = () => S.g("user", null), biz = () => S.g("biz", null), reps = () => S.g("reps", []);
 
-/* ---------- tema ---------- */
 const mq = matchMedia("(prefers-color-scheme: dark)");
 function applyTheme() {
   const t = S.g("theme", "system"), dark = t === "dark" || (t === "system" && mq.matches);
@@ -68,14 +60,12 @@ mq.addEventListener("change", applyTheme);
 $("thBtn").onclick = () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
 qa("[data-th]").forEach((b) => { b.onclick = () => setTheme(b.dataset.th); });
 
-/* ---------- toast + dialog konfirmasi ---------- */
 let tt;
 function toast(m, bad) { const t = $("toast"); t.textContent = m; t.className = "show" + (bad ? " bad" : ""); clearTimeout(tt); tt = setTimeout(() => { t.className = ""; }, 3800); }
 function ask(title, text, ok) {
   return new Promise((res) => { const d = $("dlgC"); $("dlgT").textContent = title; $("dlgP").textContent = text; $("dlgOk").textContent = ok; d.returnValue = ""; d.onclose = () => res(d.returnValue === "ok"); d.showModal(); });
 }
 
-/* ---------- menu (profil, notifikasi) ---------- */
 function closeMenus() { qa(".menu").forEach((m) => { m.hidden = true; }); qa(".mwrap > button").forEach((b) => b.setAttribute("aria-expanded", "false")); }
 function wireMenu(btn, menu) { btn.addEventListener("click", (e) => { e.stopPropagation(); const open = menu.hidden; closeMenus(); if (open) { menu.hidden = false; btn.setAttribute("aria-expanded", "true"); } }); }
 wireMenu($("pBtn"), $("pMenu")); wireMenu($("bellBtn"), $("bellMenu"));
@@ -83,7 +73,6 @@ document.addEventListener("click", (e) => { if (!e.target.closest(".mwrap")) clo
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") { const o = qa(".menu").find((m) => !m.hidden); if (o) { closeMenus(); o.previousElementSibling.focus(); } } });
 $("pMenu").addEventListener("click", (e) => { if (e.target.closest("a")) closeMenus(); });
 
-/* ---------- avatar + chrome ---------- */
 function setAv(el, u) { const p = S.g("photo", null); el.textContent = ""; if (p) { const i = document.createElement("img"); i.src = p; i.alt = ""; el.appendChild(i); } else el.textContent = ini(u.name); }
 function chrome() {
   const u = user() || {}, b = biz() || {};
@@ -93,7 +82,6 @@ function chrome() {
   $("sideBiz").innerHTML = `<b>${esc(b.name || "")}</b>${esc(b.catLabel || "")}`;
 }
 
-/* ---------- masuk / daftar ---------- */
 function authMode(m) {
   const su = m === "daftar";
   qa("#authForm .su").forEach((e) => { e.hidden = !su; }); qa("#authForm .li").forEach((e) => { e.hidden = su; });
@@ -128,7 +116,6 @@ const confirmLogout = () => ask("Keluar dari MarketPilot?", "Profil usaha dan la
 $("mLogout").onclick = () => { closeMenus(); confirmLogout(); }; $("aLogout").onclick = confirmLogout;
 $("aReset").onclick = () => ask("Hapus semua data di perangkat ini?", "Profil usaha, laporan, dan pengaturan akan dihapus. Tindakan ini tidak bisa dibatalkan.", "Hapus data").then((ok) => { if (ok) { ["user", "biz", "reps", "photo", "nt"].forEach(S.x); toast("Data di perangkat ini sudah dihapus."); logout(); } });
 
-/* ---------- onboarding usaha ---------- */
 const TYPES = ["Toko fisik", "Online", "Keduanya"];
 $("o_cat").innerHTML = $("categorySelect").innerHTML;
 $("o_aud").innerHTML = Object.entries(MPDemo.PRESETS).map(([k, p]) => `<option value="${k}">${p.label}</option>`).join("");
@@ -189,17 +176,26 @@ $("o_done").onclick = () => {
   if (editing) { toast("Profil usaha diperbarui."); location.hash = "#/akun"; } else { $("o_wel").textContent = "Selamat datang, " + first((user() || {}).name) + "!"; obShow(5); }
 };
 
-/* ---------- hubungkan profil usaha ke alat analisis ---------- */
 let applied = "";
 function applyBiz() {
   const b = biz(); if (!b) return; const sig = JSON.stringify([b.lat, b.lon, b.cat, b.aud]); if (sig === applied) return; applied = sig;
-  $("locationQuery").value = b.addr; $("latInput").value = b.lat; $("lonInput").value = b.lon; if (b.cat) $("categorySelect").value = b.cat;
-  state.lat = +b.lat; state.lon = +b.lon; map.setView([state.lat, state.lon], 15); circle.setLatLng([state.lat, state.lon]);
-  state.demo = null; renderDemo(); state.regionDirty = true; $("latInput").dispatchEvent(new Event("input"));
-  $("ageTarget").value = b.aud; $("ageTarget").dispatchEvent(new Event("change"));
+  if ($("locationQuery")) $("locationQuery").value = b.addr || "";
+  if (b.cat && $("categorySelect")) $("categorySelect").value = b.cat;
+  const la = parseFloat(b.lat), lo = parseFloat(b.lon);
+  if (!Number.isNaN(la) && !Number.isNaN(lo)) {
+    state.lat = la; state.lon = lo;
+    map.setView([state.lat, state.lon], 15);
+    circle.setLatLng([state.lat, state.lon]);
+    state.regionKey = null;
+    syncRegion();
+  }
+  state.demo = null; renderDemo();
+  if (b.aud && $("ageTarget")) {
+    $("ageTarget").value = b.aud;
+    $("ageTarget").dispatchEvent(new Event("change"));
+  }
 }
 
-/* ---------- halaman ---------- */
 const greet = () => { const h = new Date().getHours(); return h < 11 ? "Selamat pagi" : h < 15 ? "Selamat siang" : h < 18 ? "Selamat sore" : "Selamat malam"; };
 const stripHtml = (items) => items.map(([a, b, c]) => `<div><small>${esc(a)}</small><b>${esc(b)}</b><small>${esc(c || "")}</small></div>`).join("");
 let hm, hl;
@@ -221,7 +217,7 @@ function renderHome() {
 function enterTool() { applyBiz(); map.invalidateSize(); drawRadar(); }
 function saveReport() {
   if (!state.competitors.length && state.score === null) return toast("Pindai kompetitor dulu, baru simpan laporan.", true);
-  if (state.score === null) $("btnCalcScore").click();
+  if (state.score === null) window.MPOpportunity?.calcOpportunity?.();
   const m = state.metrics || {}, r = { id: Date.now(), at: new Date().toISOString(), loc: $("locationQuery").value.trim() || "Titik terpilih", lat: state.lat, lon: state.lon, radius: state.radius,
     cat: $("categorySelect").selectedOptions[0].textContent, n: state.competitors.length, density: m.density_per_km2 ?? null, level: m.competition_level ?? null, score: state.score, price: state.priceRange, payback: m.payback_months ?? null, target: m.demographic_target || null,
     demo: state.demo ? { region: state.demo.region.name, year: state.demo.dataset.year, total: state.demo.total, groups: state.demo.groups.map((g) => ({ label: g.label, lo: g.lo, hi: g.hi, value: g.value })) } : null,
@@ -229,7 +225,7 @@ function saveReport() {
   const list = [r, ...reps()].slice(0, 20);
   toast(S.s("reps", list) ? "Laporan disimpan. Buka lewat menu Laporan." : "Penyimpanan penuh. Hapus laporan lama dulu.", !S.g("reps", []).length);
 }
-$("btnSaveRep").onclick = saveReport;
+qa("#btnSaveRep").forEach((btn) => { btn.onclick = saveReport; });
 
 /* wawasan */
 $("wAge").innerHTML = $("o_aud").innerHTML;
