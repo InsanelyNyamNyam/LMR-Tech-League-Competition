@@ -20,6 +20,16 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
 <link rel="stylesheet" href="app.css" />
 <link rel="stylesheet" href="nalara.css" />
+<style>
+  .mp-box{margin-top:12px;border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--card)}
+  .mp-row-cost{display:grid;grid-template-columns:1.2fr 1fr auto;gap:8px;align-items:end}
+  .mp-row-prod{display:grid;grid-template-columns:1.2fr repeat(3,1fr) auto;gap:8px;align-items:end;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--paper)}
+  @media(max-width:760px){
+    .mp-row-cost,.mp-row-prod{grid-template-columns:1fr 1fr}
+    .mp-row-prod>div:first-child{grid-column:1/-1}
+    .mp-row-cost>button,.mp-row-prod>button{grid-column:1/-1}
+  }
+</style>
 </head>
 <body>
 <a class="skip" href="#main">Lewati ke konten</a>
@@ -121,7 +131,14 @@
       </div></section>
 
       <section class="view" id="v-analisis">
-        <div class="page" style="padding-bottom:0"><div class="hd"><div><h1>Analisis kompetitor</h1><p class="muted" style="margin:4px 0 0">Atur lokasi, pindai kompetitor, ambil data penduduk, lalu simpan hasilnya.</p></div><button class="btn p" id="btnSaveRep" type="button">Simpan laporan</button></div></div>
+        <div class="page" style="padding-bottom:0">
+          <div class="hd">
+            <div>
+              <h1>Analisis kompetitor</h1>
+              <p class="muted" style="margin:4px 0 0">Atur lokasi, pindai kompetitor, ambil data penduduk, lalu hitung skor peluang &amp; harga.</p>
+            </div>
+          </div>
+        </div>
         <div class="wrap">
 <div>
   <section class="card">
@@ -131,12 +148,8 @@
       <input id="locationQuery" value="Kesiman Kertalangu, Denpasar" placeholder="Contoh: Canggu, Badung" />
       <button id="btnGeocode" class="btn" type="button">Cari titik</button>
     </div>
-    <div class="g3 mt">
-      <div><label for="latInput">Latitude</label><input id="latInput" type="number" step="any" value="-8.6535" /></div>
-      <div><label for="lonInput">Longitude</label><input id="lonInput" type="number" step="any" value="115.2494" /></div>
-      <div><label for="radiusInput">Radius (m)</label><input id="radiusInput" type="number" min="100" max="5000" step="100" value="1000" /></div>
-    </div>
     <div class="g2 mt">
+      <div><label for="radiusInput">Radius (m)</label><input id="radiusInput" type="number" min="100" max="5000" step="100" value="1000" /></div>
       <div><label for="categorySelect">Jenis usaha</label>
         <select id="categorySelect">
           <optgroup label="Kuliner">
@@ -164,15 +177,9 @@
             <option value='["tourism"~"guest_house|hotel|hostel"]'>Penginapan</option>
           </optgroup>
         </select></div>
-      <div><label for="overpassEndpoint">Server Overpass</label>
-        <select id="overpassEndpoint">
-          <option value="https://overpass-api.de/api/interpreter">overpass-api.de (utama)</option>
-          <option value="https://overpass.kumi.systems/api/interpreter">overpass.kumi.systems (cadangan)</option>
-        </select></div>
     </div>
     <div class="row mt">
       <button id="btnScanOverpass" class="btn p" type="button" style="flex:1">Pindai kompetitor</button>
-      <button id="btnClearErrors" class="btn" type="button">Hapus error</button>
     </div>
     <div id="statusBanner" class="status" role="status">Siap memindai. Atur lokasi lalu klik “Pindai kompetitor”.</div>
     <div id="errorBanner" class="err" role="alert"></div>
@@ -180,13 +187,10 @@
 
   <section class="card">
     <div class="card-h"><span class="num">2</span><h2>Demografi wilayah (BPS)</h2></div>
-    <div class="g3">
+    <div class="g2">
       <div><label for="regProv">Provinsi</label><input id="regProv" list="dlProv" placeholder="Bali" autocomplete="off" /><datalist id="dlProv"></datalist></div>
       <div><label for="regKab">Kabupaten / kota</label><input id="regKab" list="dlKab" placeholder="Denpasar" autocomplete="off" /><datalist id="dlKab"></datalist></div>
-      <div><label for="regKind">Jenis</label>
-        <select id="regKind"><option value="">Otomatis</option><option value="kota">Kota</option><option value="kabupaten">Kabupaten</option></select></div>
     </div>
-    <div id="regHint" class="muted reghint" role="status" aria-live="polite">Wilayah terisi otomatis mengikuti titik dan radius pindai di langkah 1.</div>
     <div class="mt"><label for="ageTarget">Target usia pembeli</label><select id="ageTarget"></select></div>
     <div id="ageCustom" class="g2 mt" hidden>
       <div><label for="ageMin">Usia minimal</label><input id="ageMin" type="number" min="0" max="100" value="20" /></div>
@@ -215,11 +219,41 @@
   <section class="card">
     <div class="card-h"><span class="num">3</span><h2>Skor peluang dan harga</h2></div>
     <div class="g3">
-      <div><label for="capitalInput">Modal (Rp)</label><input id="capitalInput" type="number" min="100000" step="50000" value="25000000" /></div>
-      <div><label for="baseCostInput">HPP / unit (Rp)</label><input id="baseCostInput" type="number" min="1000" step="1000" value="15000" /></div>
-      <div><label for="unitsInput">Target jual / bulan</label><input id="unitsInput" type="number" min="1" step="10" value="300" /></div>
+      <div><label for="capitalInput">Modal awal (Rp)</label><input id="capitalInput" type="number" min="0" step="50000" value="25000000" /></div>
+      <div><label for="employeeSalaryInput">Total gaji seluruh pegawai / bulan (Rp)</label><input id="employeeSalaryInput" type="number" min="0" step="100000" value="4000000" /></div>
+      <div><label for="variableExtraInput">Biaya variabel tambahan / unit (Rp)</label><input id="variableExtraInput" type="number" min="0" step="500" value="2000" /></div>
     </div>
-    <button id="btnCalcScore" class="btn p mt" type="button">Hitung skor</button>
+    <div class="mp-box">
+      <div class="row" style="justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+        <div><b>Biaya tetap lainnya / bulan</b><div class="muted">Sewa, listrik, air, internet, dll. Gaji pegawai diisi terpisah di atas.</div></div>
+        <button id="btnAddFixedCost" class="btn s" type="button">＋ Tambah biaya</button>
+      </div>
+      <div id="fixedCostRows" class="mt" style="display:grid;gap:8px">
+        <div class="mp-row-cost">
+          <div><label>Nama biaya</label><input class="fixed-cost-name" value="Sewa tempat" placeholder="Contoh: Sewa tempat" /></div>
+          <div><label>Biaya per bulan (Rp)</label><input class="fixed-cost-amount" type="number" min="0" value="3000000" placeholder="3000000" /></div>
+          <button class="btn d remove-fixed-cost" type="button" aria-label="Hapus biaya">×</button>
+        </div>
+      </div>
+      <div class="muted mt" id="fixedCostSummary">Total biaya tetap akan dihitung otomatis.</div>
+    </div>
+    <div class="mp-box">
+      <div class="row" style="justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+        <div><b>Daftar produk</b><div class="muted">Harga jual, HPP, dan target penjualan tiap produk.</div></div>
+        <button id="btnAddProduct" class="btn s" type="button">＋ Tambah produk</button>
+      </div>
+      <div id="productRows" class="mt" style="display:grid;gap:8px">
+        <div class="mp-row-prod">
+          <div><label>Nama produk</label><input class="product-name" value="Produk 1" /></div>
+          <div><label>Harga jual (Rp)</label><input class="product-price" type="number" min="0" value="25000" /></div>
+          <div><label>HPP/unit (Rp)</label><input class="product-hpp" type="number" min="0" value="9000" /></div>
+          <div><label>Target unit/bulan</label><input class="product-units" type="number" min="0" value="200" /></div>
+          <button class="btn d remove-product" type="button" aria-label="Hapus produk">×</button>
+        </div>
+      </div>
+      <div class="muted mt">HPP dihitung per produk. Rata-rata harga dan HPP dihitung tertimbang berdasarkan target unit terjual.</div>
+    </div>
+    <button id="btnCalcScore" class="btn p mt" type="button" style="width:100%">Hitung skor peluang</button>
     <div class="kpis">
       <div class="kpi"><small>Kompetitor</small><b id="kpiCompetitors">0</b></div>
       <div class="kpi"><small>Kepadatan</small><b id="kpiDensity">–</b></div>
@@ -231,18 +265,9 @@
     <div id="scoreBreakdown" class="bd" style="display:none"></div>
   </section>
 
-  <section class="card">
-    <div class="card-h"><span class="num">4</span><h2>Pipeline 4 agen dan persetujuan</h2></div>
-    <button id="btnRunAgents" class="btn p" type="button" style="width:100%">Jalankan pipeline agen</button>
-    <div id="agentLog" class="agents"><div class="muted">Hasil tiap agen akan muncul di sini.</div></div>
-    <div class="mt"><label for="hitlNotes">Catatan verifikasi manusia</label>
-      <textarea id="hitlNotes" rows="2" placeholder="Contoh: Dekat jalan utama, lanjutkan survei lapangan."></textarea></div>
-    <div class="row mt">
-      <button id="btnApprove" class="btn p" type="button">Setujui rencana</button>
-      <button id="btnReject" class="btn d" type="button">Tolak / revisi</button>
-    </div>
-    <pre id="jsonOutput">{ "status": "WAITING_FOR_AGENTS" }</pre>
-  </section>
+  <div class="row mt" style="padding-top:8px">
+    <button class="btn p" id="btnSaveRep" type="button" style="width:100%">Simpan laporan</button>
+  </div>
 </div>
 
 <div>
@@ -343,6 +368,7 @@
   </div>
 </aside>
 <script src="nalara.js"></script>
+<script src="opportunity.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
