@@ -151,7 +151,7 @@ function obMap() {
       onMapClick: (lat, lon) => pin(lat, lon, false)
     });
   }
-  omap?.invalidateSize();
+  setTimeout(() => omap?.invalidateSize(), 60);
   if (ok) {
     omap?.setView(la, lo, 15);
     omap?.setMarkers([{ lat: la, lon: lo, title: "Lokasi usaha", color: "#22D3EE" }]);
@@ -215,6 +215,31 @@ function applyBiz() {
     $("ageTarget").dispatchEvent(new Event("change"));
   }
 }
+
+/* Tombol "Titik toko" di halaman Analisis kompetitor */
+$("btnGoStore")?.addEventListener("click", () => {
+  const b = biz();
+  const la = parseFloat(b?.lat), lo = parseFloat(b?.lon);
+  if (Number.isNaN(la) || Number.isNaN(lo)) {
+    return toast("Titik toko belum diatur di profil usaha.", true);
+  }
+  if ($("locationQuery") && b?.addr) $("locationQuery").value = b.addr;
+  state.lat = la;
+  state.lon = lo;
+  map?.setView(la, lo, 15);
+  map?.setRadius(state.radius);
+  state.regionKey = null;
+  syncRegion?.();
+  toast("Peta dipindahkan ke titik toko.");
+});
+
+/* Tombol opsional switch manual ke Leaflet fallback jika ada */
+qa("[data-map-fallback]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    window.MPMapAdapter?.fallbackToLeaflet?.();
+    toast("Beralih ke peta alternatif (World Street Map).");
+  });
+});
 
 const greet = () => { const h = new Date().getHours(); return h < 11 ? "Selamat pagi" : h < 15 ? "Selamat siang" : h < 18 ? "Selamat sore" : "Selamat malam"; };
 const stripHtml = (items) => items.map(([a, b, c]) => `<div><small>${esc(a)}</small><b>${esc(b)}</b><small>${esc(c || "")}</small></div>`).join("");
