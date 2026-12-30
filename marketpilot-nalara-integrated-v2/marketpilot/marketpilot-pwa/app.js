@@ -7,7 +7,6 @@ const S = {
   s(k, v) { try { localStorage.setItem("mp_" + k, JSON.stringify(v)); return true; } catch { return false; } },
   x(k) { try { localStorage.removeItem("mp_" + k); } catch {} },
 };
-const TILES = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}";
 const ico = (d) => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const NAV = [["beranda", "Beranda", "Beranda", '<path d="M3 11l9-8 9 8v10H3z"/>'], ["analisis", "Analisis kompetitor", "Analisis", '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>'],
   ["wawasan", "Wawasan pasar", "Wawasan", '<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>'], ["laporan", "Laporan", "Laporan", '<path d="M6 3h9l4 4v14H6z"/>'],
@@ -45,6 +44,7 @@ const ini = (n) => (n || "").trim().split(/\s+/).slice(0, 2).map((w) => w[0]).jo
 const first = (n) => (n || "").trim().split(/\s+/)[0] || "";
 const nameFromMail = (m) => m.split("@")[0].replace(/[._-]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 const dist = (a, b, c, d) => { const R = 6371000, r = Math.PI / 180, x = (c - a) * r, y = (d - b) * r, h = Math.sin(x / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin(y / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
+const fmtRad = (m) => { const n = Number(m) || 1000; return n >= 1000 ? `${(n / 1000).toFixed(n % 1000 === 0 ? 0 : 1)} km` : `${n} m`; };
 const user = () => S.g("user", null), biz = () => S.g("biz", null), reps = () => S.g("reps", []);
 
 const mq = matchMedia("(prefers-color-scheme: dark)");
@@ -120,7 +120,7 @@ const TYPES = ["Toko fisik", "Online", "Keduanya"];
 $("o_cat").innerHTML = $("categorySelect").innerHTML;
 $("o_aud").innerHTML = Object.entries(MPDemo.PRESETS).map(([k, p]) => `<option value="${k}">${p.label}</option>`).join("");
 $("o_type").innerHTML = TYPES.map((t, i) => `<label class="chk" style="margin-right:14px"><input type="radio" name="o_t" value="${t}" ${i ? "" : "checked"}> ${t}</label>`).join("");
-let step = 1, editing = false, omap, omk;
+let step = 1, editing = false, omap;
 const OB = ["name", "desc", "addr", "lat", "lon", "price", "size", "aud", "prods", "notes"];
 function fillOb(b) {
   OB.forEach((k) => { if (b[k] != null) $("o_" + k).value = b[k]; });
@@ -141,11 +141,31 @@ function obShow(n) {
 }
 function obMap() {
   const la = parseFloat($("o_lat").value), lo = parseFloat($("o_lon").value), ok = !isNaN(la) && !isNaN(lo);
-  if (!omap) { omap = L.map("omap").setView(ok ? [la, lo] : [-8.65, 115.21], ok ? 15 : 11); L.tileLayer(TILES, { maxZoom: 19, attribution: "Tiles &copy; Esri" }).addTo(omap);
-    omk = L.circleMarker([0, 0], { radius: 10, color: "#22D3EE", weight: 4, fillColor: "#101828", fillOpacity: 1 }); omap.on("click", (e) => pin(e.latlng.lat, e.latlng.lng, false)); }
-  omap.invalidateSize(); if (ok) { omk.setLatLng([la, lo]).addTo(omap); omap.setView([la, lo], Math.max(omap.getZoom(), 14)); } else omk.remove();
+  const cLat = ok ? la : -8.65, cLon = ok ? lo : 115.21;
+  if (!omap && window.MPMapAdapter) {
+    omap = window.MPMapAdapter.create("omap", {
+      lat: cLat,
+      lon: cLon,
+      zoom: ok ? 15 : 11,
+      radius: 200,
+      onMapClick: (lat, lon) => pin(lat, lon, false)
+    });
+  }
+  omap?.invalidateSize();
+  if (ok) {
+    omap?.setView(la, lo, 15);
+    omap?.setMarkers([{ lat: la, lon: lo, title: "Lokasi usaha", color: "#22D3EE" }]);
+  } else {
+    omap?.clearMarkers();
+  }
 }
-function pin(la, lo, zoom) { $("o_lat").value = la.toFixed(6); $("o_lon").value = lo.toFixed(6); omk.setLatLng([la, lo]).addTo(omap); omap.setView([la, lo], zoom ? 16 : omap.getZoom()); $("o_locerr").textContent = ""; }
+function pin(la, lo, zoom) {
+  $("o_lat").value = la.toFixed(6);
+  $("o_lon").value = lo.toFixed(6);
+  omap?.setView(la, lo, zoom ? 16 : undefined);
+  omap?.setMarkers([{ lat: la, lon: lo, title: "Lokasi usaha", color: "#22D3EE" }]);
+  $("o_locerr").textContent = "";
+}
 ["o_lat", "o_lon"].forEach((id) => $(id).addEventListener("change", obMap));
 $("o_find").onclick = async () => {
   const t = $("o_search").value.trim(); if (!t) return;
@@ -184,8 +204,8 @@ function applyBiz() {
   const la = parseFloat(b.lat), lo = parseFloat(b.lon);
   if (!Number.isNaN(la) && !Number.isNaN(lo)) {
     state.lat = la; state.lon = lo;
-    map.setView([state.lat, state.lon], 15);
-    circle.setLatLng([state.lat, state.lon]);
+    map?.setView(state.lat, state.lon, 15);
+    map?.setRadius(state.radius);
     state.regionKey = null;
     syncRegion();
   }
@@ -198,23 +218,36 @@ function applyBiz() {
 
 const greet = () => { const h = new Date().getHours(); return h < 11 ? "Selamat pagi" : h < 15 ? "Selamat siang" : h < 18 ? "Selamat sore" : "Selamat malam"; };
 const stripHtml = (items) => items.map(([a, b, c]) => `<div><small>${esc(a)}</small><b>${esc(b)}</b><small>${esc(c || "")}</small></div>`).join("");
-let hm, hl;
+let hm;
 function renderHome() {
   const b = biz(), u = user(), list = reps(), last = list[0];
   $("hHello").textContent = `${greet()}, ${first(u.name)}`;
   $("hSub").textContent = `${b.name}, ${b.catLabel.toLowerCase()}. ${b.addr}. Target pembeli: ${MPDemo.PRESETS[b.aud].label.toLowerCase()}.`;
   $("hEmpty").hidden = !!last; $("hStrip").hidden = !last;
-  if (last) $("hStrip").innerHTML = stripHtml([["Kompetitor ditemukan", String(last.n), `dalam radius ${last.radius} m`], ["Kepadatan", last.density == null ? "–" : fmtN(last.density) + "/km²", last.level ? "persaingan " + last.level.toLowerCase() : ""],
+  if (last) $("hStrip").innerHTML = stripHtml([["Kompetitor ditemukan", String(last.n), `dalam radius ${fmtRad(last.radius)}`], ["Kepadatan", last.density == null ? "–" : fmtN(last.density) + "/km²", last.level ? "persaingan " + last.level.toLowerCase() : ""],
     ["Skor peluang", last.score == null ? "–" : last.score + " / 100", fdate(last.at)], ["Penduduk target", last.target ? MPDemo.fmtCount(last.target.count) : "–", last.demo ? `${last.demo.region}, ${last.demo.year}` : "data BPS belum diambil"]]);
-  $("hHist").innerHTML = (list.slice(0, 3).map((r) => `<li><span><b>${esc(r.cat)}, ${r.radius} m</b><br><span class="muted">${fdate(r.at)}</span></span><span class="muted">Skor ${r.score ?? "–"}</span></li>`).join("") || '<li class="muted">Belum ada analisis.</li>') + (list.length ? '<li><a href="#/laporan">Lihat semua laporan</a></li>' : "");
+  $("hHist").innerHTML = (list.slice(0, 3).map((r) => `<li><span><b>${esc(r.cat)}, ${fmtRad(r.radius)}</b><br><span class="muted">${fdate(r.at)}</span></span><span class="muted">Skor ${r.score ?? "–"}</span></li>`).join("") || '<li class="muted">Belum ada analisis.</li>') + (list.length ? '<li><a href="#/laporan">Lihat semua laporan</a></li>' : "");
   $("hComp").innerHTML = (last && last.comps.length ? last.comps.slice(0, 3).map((c) => `<li><b>${esc(c.name)}</b><span class="muted">${Math.round(dist(+b.lat, +b.lon, c.lat, c.lon))} m</span></li>`).join("") : '<li class="muted">Belum ada kompetitor yang tersimpan.</li>');
-  if (!hm) { hm = L.map("hmap", { scrollWheelZoom: false }); L.tileLayer(TILES, { maxZoom: 19, attribution: "Tiles &copy; Esri" }).addTo(hm); hl = L.layerGroup().addTo(hm); }
-  hm.invalidateSize(); hl.clearLayers(); const c = [+b.lat, +b.lon], r = last ? last.radius : 1000;
-  L.circle(c, { radius: r, color: "#635BFF", fillColor: "#635BFF", fillOpacity: .08, weight: 2, dashArray: "6 5" }).addTo(hl);
-  ((last && last.comps) || []).forEach((p) => L.circleMarker([p.lat, p.lon], { radius: 6, color: "#fff", weight: 2, fillColor: "#F79009", fillOpacity: 1 }).addTo(hl));
-  L.circleMarker(c, { radius: 9, color: "#22D3EE", weight: 4, fillColor: "#101828", fillOpacity: 1 }).addTo(hl); hm.fitBounds(L.latLng(c).toBounds(r * 2.6));
+
+  const cLat = +b.lat, cLon = +b.lon, r = last ? last.radius : 1000;
+  if (!hm && window.MPMapAdapter) {
+    hm = window.MPMapAdapter.create("hmap", { lat: cLat, lon: cLon, zoom: 14, radius: r, scrollWheelZoom: false });
+    window.marketPilotHomeMap = hm;
+  }
+  hm?.invalidateSize();
+  hm?.setView(cLat, cLon, 14);
+  hm?.setRadius(r);
+  const compMarkers = ((last && last.comps) || []).map((p) => ({
+    lat: p.lat,
+    lon: p.lon,
+    title: p.name,
+    color: "#F79009",
+    popupHtml: `<b>${esc(p.name)}</b><br><span style="font-size:.78rem;color:#5b6a64">${Math.round(dist(cLat, cLon, p.lat, p.lon))} m</span>`
+  }));
+  compMarkers.push({ lat: cLat, lon: cLon, title: b.name || "Lokasi usaha", color: "#22D3EE" });
+  hm?.setMarkers(compMarkers);
 }
-function enterTool() { applyBiz(); map.invalidateSize(); drawRadar(); }
+function enterTool() { applyBiz(); map?.invalidateSize(); drawRadar(); }
 function saveReport() {
   if (!state.competitors.length && state.score === null) return toast("Pindai kompetitor dulu, baru simpan laporan.", true);
   if (state.score === null) window.MPOpportunity?.calcOpportunity?.();
@@ -253,7 +286,7 @@ function renderInsights() {
   let lvl = null;
   if (n) {
     const dens = densityOf(n); lvl = levelOf(dens);
-    ins.push(["e", "Estimasi", `Kepadatan ${fmtN(dens)} tempat per km² (persaingan ${lvl.toLowerCase()}) dari ${n} tempat OpenStreetMap dalam radius ${state.radius} m. OSM bisa belum lengkap.`]);
+    ins.push(["e", "Estimasi", `Kepadatan ${fmtN(dens)} tempat per km² (persaingan ${lvl.toLowerCase()}) dari ${n} tempat OpenStreetMap dalam radius ${fmtRad(state.radius)}. OSM bisa belum lengkap.`]);
     const c = { Utara: 0, Timur: 0, Selatan: 0, Barat: 0 };
     state.competitors.forEach((p) => { const dy = p.lat - state.lat, dx = p.lon - state.lon; c[Math.abs(dy) > Math.abs(dx) ? (dy > 0 ? "Utara" : "Selatan") : (dx > 0 ? "Timur" : "Barat")]++; });
     const mx = Math.max(...Object.values(c)), box = $("wDir"); box.textContent = ""; Object.entries(c).forEach(([k, v]) => box.appendChild(barRow(k, v, mx, v === Math.min(...Object.values(c)), String(v))));
@@ -273,13 +306,13 @@ const metric = (r) => [["Kompetitor", r.n], ["Kepadatan (/km²)", r.density], ["
 function renderReports() {
   const all = reps(), f = repQ.toLowerCase(), list = all.filter((r) => !f || (r.loc + " " + r.cat).toLowerCase().includes(f));
   $("rEmpty").hidden = all.length > 0; $("rTbl").hidden = !all.length;
-  $("rBody").innerHTML = list.map((r) => `<tr><td><input type="checkbox" data-cmp="${r.id}" aria-label="Pilih ${esc(r.loc)} untuk dibandingkan" ${sel.includes(r.id) ? "checked" : ""} style="width:auto;min-height:0"></td><td>${fdate(r.at)}</td><td>${esc(r.loc)}</td><td>${esc(r.cat)}</td><td>${r.radius} m</td><td>${r.n}</td><td>${r.score ?? "–"}</td><td style="white-space:nowrap"><button class="btn s" data-open="${r.id}" type="button">Buka</button> <button class="btn s d" data-del="${r.id}" type="button">Hapus</button></td></tr>`).join("") || `<tr><td colspan="8" class="muted">Tidak ada laporan yang cocok dengan “${esc(repQ)}”.</td></tr>`;
+  $("rBody").innerHTML = list.map((r) => `<tr><td><input type="checkbox" data-cmp="${r.id}" aria-label="Pilih ${esc(r.loc)} untuk dibandingkan" ${sel.includes(r.id) ? "checked" : ""} style="width:auto;min-height:0"></td><td>${fdate(r.at)}</td><td>${esc(r.loc)}</td><td>${esc(r.cat)}</td><td>${fmtRad(r.radius)}</td><td>${r.n}</td><td>${r.score ?? "–"}</td><td style="white-space:nowrap"><button class="btn s" data-open="${r.id}" type="button">Buka</button> <button class="btn s d" data-del="${r.id}" type="button">Hapus</button></td></tr>`).join("") || `<tr><td colspan="8" class="muted">Tidak ada laporan yang cocok dengan “${esc(repQ)}”.</td></tr>`;
   $("rCmp").textContent = `Bandingkan (${sel.length}/2)`; $("rCmp").disabled = sel.length !== 2; showPrev(); showCmp(false);
 }
 function showPrev() {
   const r = reps().find((x) => x.id === openId), p = $("prevPnl"); p.hidden = !r; if (!r) return;
   const bars = r.demo ? r.demo.groups.map((g) => `<div class="br" role="listitem"><span class="bl">${esc(g.label)}</span><span class="bt"><i style="width:${g.value / Math.max(...r.demo.groups.map((x) => x.value)) * 100}%"></i></span><span class="bv">${MPDemo.fmtCount(g.value)}</span></div>`).join("") : "";
-  p.innerHTML = `<div class="hd"><div><h2 style="font-size:1.2rem">${esc(r.loc)}</h2><p class="muted" style="margin:2px 0 0">${esc(r.cat)}, radius ${r.radius} m, ${fdate(r.at)}</p></div><div class="row np"><button class="btn p" data-pdf type="button">Ekspor PDF</button><button class="btn" data-close type="button">Tutup</button></div></div>
+  p.innerHTML = `<div class="hd"><div><h2 style="font-size:1.2rem">${esc(r.loc)}</h2><p class="muted" style="margin:2px 0 0">${esc(r.cat)}, radius ${fmtRad(r.radius)}, ${fdate(r.at)}</p></div><div class="row np"><button class="btn p" data-pdf type="button">Ekspor PDF</button><button class="btn" data-close type="button">Tutup</button></div></div>
   <div class="strip" style="padding:16px 0">${stripHtml([["Kompetitor", String(r.n)], ["Kepadatan", r.density == null ? "–" : fmtN(r.density) + "/km²", r.level ? "persaingan " + r.level.toLowerCase() : ""], ["Skor peluang", r.score == null ? "–" : r.score + " / 100"], ["Penduduk target", r.target ? MPDemo.fmtCount(r.target.count) : "–", r.target ? r.target.label : ""]])}</div>
   ${r.comps.length ? `<h3>Kompetitor terdekat</h3><div class="tscroll"><table class="tbl"><tr><th>Nama</th><th>Jarak</th></tr>${r.comps.map((c) => ({ ...c, d: dist(r.lat, r.lon, c.lat, c.lon) })).sort((a, b) => a.d - b.d).slice(0, 15).map((c) => `<tr><td>${esc(c.name)}</td><td>${Math.round(c.d)} m</td></tr>`).join("")}</table></div>` : ""}
   ${bars ? `<h3 style="margin-top:16px">Penduduk menurut kelompok umur: ${esc(r.demo.region)}, ${esc(r.demo.year)}</h3><div class="bars" role="list">${bars}</div>` : ""}
