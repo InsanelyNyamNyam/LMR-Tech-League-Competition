@@ -1,6 +1,8 @@
 (() => {
   "use strict";
   const OVERPASS_URL = "https://overpass-api.de/api/interpreter";
+  const PRODUCT_KEY = "mp_products";
+  const SALES_KEY = "nl_sales_v2";
   const $ = (id) => document.getElementById(id);
   const idr = (v) => "Rp " + Math.round(Number(v) || 0).toLocaleString("id-ID");
   const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -33,26 +35,36 @@
     updateFixedCostSummary();
   }
 
-  function productInputs() {
-    return [...document.querySelectorAll("#productRows .mp-row-prod")].map((row) => ({
-      name: row.querySelector(".product-name")?.value.trim() || "Produk tanpa nama",
-      price: Math.max(0, Number(row.querySelector(".product-price")?.value) || 0),
-      hpp: Math.max(0, Number(row.querySelector(".product-hpp")?.value) || 0),
-      units: Math.max(0, Number(row.querySelector(".product-units")?.value) || 0),
+  function readSharedProducts() {
+    let raw = null;
+    if (window.MPProducts?.load) {
+      raw = window.MPProducts.load();
+    } else {
+      try { raw = JSON.parse(localStorage.getItem(PRODUCT_KEY)); } catch {}
+      if (!Array.isArray(raw) || !raw.length) {
+        try { raw = JSON.parse(localStorage.getItem(SALES_KEY)); } catch {}
+      }
+    }
+    if (!Array.isArray(raw)) return [];
+    return raw.map((p, idx) => ({
+      name: String(p.name || `Produk ${idx + 1}`).trim() || `Produk ${idx + 1}`,
+      price: Math.max(0, Number(p.price) || 0),
+      hpp: Math.max(0, Number(p.hpp) || 0),
+      units: Math.max(0, Number(p.units ?? p.sold ?? 0) || 0),
     })).filter((p) => p.price > 0 && p.units > 0);
   }
 
-  function addProductRow() {
-    const wrap = $("productRows");
-    if (!wrap) return;
-    const row = document.createElement("div");
-    row.className = "mp-row-prod";
-    row.innerHTML = `<div><label>Nama produk</label><input class="product-name" placeholder="Nama produk" /></div>
-      <div><label>Harga jual (Rp)</label><input class="product-price" type="number" min="0" value="25000" /></div>
-      <div><label>HPP/unit (Rp)</label><input class="product-hpp" type="number" min="0" value="9000" /></div>
-      <div><label>Target unit/bulan</label><input class="product-units" type="number" min="0" value="100" /></div>
-      <button class="btn d remove-product" type="button" aria-label="Hapus produk">×</button>`;
-    wrap.appendChild(row);
+  function renderAnalysisProductSummary() {
+    const el = $("analysisProdSummary");
+    if (!el) return;
+    const list = readSharedProducts();
+    if (!list.length) {
+      el.textContent = "Belum ada produk aktif. Tambahkan di halaman List produk.";
+      return;
+    }
+    const totalUnits = list.reduce((a, p) => a + p.units, 0);
+    const estRev = list.reduce((a, p) => a + p.price * p.units, 0);
+    el.textContent = `${list.length} produk · target ${totalUnits.toLocaleString("id-ID")} unit/bln · omzet target ${idr(estRev)}`;
   }
 
   function calcOpportunity() {
@@ -63,10 +75,12 @@
     const otherFixedCost = fixedCostItems.reduce((sum, item) => sum + item.amount, 0);
     const fixedCost = employeeSalary + otherFixedCost;
     const extraVariable = Math.max(0, Number($("variableExtraInput")?.value) || 0);
-    const products = productInputs();
+    const products = readSharedProducts();
+
+    renderAnalysisProductSummary();
 
     if (!products.length) {
-      if (typeof setStatus === "function") setStatus("Masukkan minimal satu produk dengan harga jual dan target unit/bulan > 0.");
+      if (typeof setStatus === "function") setStatus("Tambahkan minimal satu produk dengan harga jual dan target unit/bulan > 0 di halaman List produk.");
       return;
     }
 
@@ -176,22 +190,19 @@
     });
     $("fixedCostRows")?.addEventListener("input", updateFixedCostSummary);
     $("employeeSalaryInput")?.addEventListener("input", updateFixedCostSummary);
-
-    $("btnAddProduct")?.addEventListener("click", addProductRow);
-    $("productRows")?.addEventListener("click", (e) => {
-      if (e.target.closest(".remove-product")) {
-        const rows = document.querySelectorAll("#productRows .mp-row-prod");
-        if (rows.length > 1) e.target.closest(".mp-row-prod")?.remove();
-        else if (typeof setStatus === "function") setStatus("Minimal satu produk harus tersedia.");
-      }
-    });
-
     $("btnCalcScore")?.addEventListener("click", calcOpportunity);
+
+    window.addEventListener("mp:products-updated", renderAnalysisProductSummary);
     updateFixedCostSummary();
+    renderAnalysisProductSummary();
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bind);
   else bind();
 
-  window.MPOpportunity = { getOverpassUrl: () => OVERPASS_URL, calcOpportunity };
+  window.MPOpportunity = {
+    getOverpassUrl: () => OVERPASS_URL,
+    calcOpportunity,
+    refreshProductSummary: renderAnalysisProductSummary
+  };
 })();
