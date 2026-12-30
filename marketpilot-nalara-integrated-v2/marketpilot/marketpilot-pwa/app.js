@@ -216,6 +216,7 @@ function applyBiz() {
   }
 }
 
+/* Tombol "Titik toko" di halaman Analisis kompetitor */
 $("btnGoStore")?.addEventListener("click", () => {
   const b = biz();
   const la = parseFloat(b?.lat), lo = parseFloat(b?.lon);
@@ -229,10 +230,10 @@ $("btnGoStore")?.addEventListener("click", () => {
   map?.setRadius(state.radius);
   state.regionKey = null;
   syncRegion?.();
-  window.MPStateGuard?.markDirty?.("analisis");
   toast("Peta dipindahkan ke titik toko.");
 });
 
+/* Tombol opsional switch manual ke Leaflet fallback jika ada */
 qa("[data-map-fallback]").forEach((btn) => {
   btn.addEventListener("click", () => {
     window.MPMapAdapter?.fallbackToLeaflet?.();
@@ -273,7 +274,6 @@ function renderHome() {
 }
 function enterTool() {
   applyBiz();
-  window.MPOpportunity?.loadCache?.();
   window.MPOpportunity?.refreshProductSummary?.();
   map?.invalidateSize();
   drawRadar();
@@ -281,15 +281,12 @@ function enterTool() {
 function saveReport() {
   if (!state.competitors.length && state.score === null) return toast("Pindai kompetitor dulu, baru simpan laporan.", true);
   if (state.score === null) window.MPOpportunity?.calcOpportunity?.();
-  window.MPOpportunity?.saveCache?.();
   const m = state.metrics || {}, r = { id: Date.now(), at: new Date().toISOString(), loc: $("locationQuery").value.trim() || "Titik terpilih", lat: state.lat, lon: state.lon, radius: state.radius,
     cat: $("categorySelect").selectedOptions[0].textContent, n: state.competitors.length, density: m.density_per_km2 ?? null, level: m.competition_level ?? null, score: state.score, price: state.priceRange, payback: m.payback_months ?? null, target: m.demographic_target || null,
     demo: state.demo ? { region: state.demo.region.name, year: state.demo.dataset.year, total: state.demo.total, groups: state.demo.groups.map((g) => ({ label: g.label, lo: g.lo, hi: g.hi, value: g.value })) } : null,
     comps: state.competitors.slice(0, 100).map((c) => ({ name: c.name, lat: c.lat, lon: c.lon, addr: c.address })) };
   const list = [r, ...reps()].slice(0, 20);
-  const ok = S.s("reps", list);
-  if (ok) window.MPStateGuard?.markClean?.("analisis");
-  toast(ok ? "Laporan disimpan. Buka lewat menu Laporan." : "Penyimpanan penuh. Hapus laporan lama dulu.", !ok);
+  toast(S.s("reps", list) ? "Laporan disimpan. Buka lewat menu Laporan." : "Penyimpanan penuh. Hapus laporan lama dulu.", !S.g("reps", []).length);
 }
 qa("#btnSaveRep").forEach((btn) => { btn.onclick = saveReport; });
 
@@ -409,26 +406,11 @@ $("s_save").onclick = () => {
 
 /* ---------- router ---------- */
 const VIEW = { beranda: renderHome, analisis: enterTool, wawasan: renderInsights, laporan: renderReports, performa: () => window.Nalara?.onRoute("performa"), inventaris: () => window.Nalara?.onRoute("inventaris"), harga: () => window.Nalara?.onRoute("harga"), strategi: () => window.Nalara?.onRoute("strategi"), akun: renderAccount };
-let lastRoute = "", skipGuardOnce = false;
 function route() {
   let r = location.hash.replace(/^#\/?/, "").split("?")[0], u = user(), b = biz();
   if (!u) r = r === "daftar" ? "daftar" : "masuk";
   else if (["", "masuk", "daftar"].includes(r)) r = b ? "beranda" : "mulai";
   else if (!b) r = "mulai"; else if (!LBL[r] && r !== "mulai") r = "beranda";
-
-  if (!skipGuardOnce && lastRoute && lastRoute !== r && ["analisis", "inventaris", "harga"].includes(lastRoute)) {
-    const isDirty = lastRoute === "analisis" ? !!window.MPStateGuard?.hasDirty?.() : !!window.Nalara?.isDirty?.(lastRoute);
-    if (isDirty) {
-      const ok = window.confirm("Ada perubahan yang belum disimpan di halaman sebelumnya. Tetap pindah halaman?");
-      if (!ok) {
-        skipGuardOnce = true;
-        location.hash = "#/" + lastRoute;
-        return;
-      }
-    }
-  }
-  skipGuardOnce = false;
-
   if (location.hash !== "#/" + r) history.replaceState(null, "", "#/" + r);
   closeMenus();
   toggleDrawer(false);
@@ -441,7 +423,6 @@ function route() {
     qa("[data-nav]").forEach((a) => { if (a.dataset.nav === r) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
     chrome(); VIEW[r](); q("#main").focus({ preventScroll: true });
   }
-  lastRoute = r;
   window.scrollTo(0, 0);
 }
 addEventListener("hashchange", route);
