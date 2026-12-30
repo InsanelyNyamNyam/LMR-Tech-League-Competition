@@ -235,10 +235,22 @@
   }
 
   /* ================= 2. INVENTARIS (LIVE INPUT + HARI TAHAN) ================= */
-  function renderInventaris() {
+  // draft = perubahan yang belum disimpan; tanpa draft, ambil data tersimpan.
+  function renderInventaris(draft) {
     const el = document.getElementById("v-inventaris");
     if (!el) return;
-    const inv = loadArr(K_INV, DEFAULT_INV);
+    const inv = draft || loadArr(K_INV, DEFAULT_INV);
+    el.dataset.draft = draft ? "1" : "";
+    const current = () => inv.map((i) => {
+      const inp = el.querySelector(`[data-stock="${i.id}"]`);
+      return inp ? { ...i, stock: Math.max(0, +inp.value || 0) } : i;
+    });
+    // gambar ulang tanpa menghapus isian form tambah yang sedang diketik
+    const redraw = (list) => {
+      const typed = [...el.querySelectorAll("#nlAddInvForm input")].map((x) => [x.id, x.value]);
+      renderInventaris(list);
+      typed.forEach(([id, v]) => { el.querySelector("#" + id).value = v; });
+    };
 
     const rows = inv.map((i) => {
       const days = i.usagePerDay > 0 ? Math.floor(i.stock / i.usagePerDay) : 99;
@@ -261,6 +273,7 @@
           <h1>Manajemen Inventaris</h1>
           <p class="muted" style="margin:4px 0 0">Update stok fisik bahan baku Anda—sistem menghitung estimasi hari sebelum habis secara otomatis.</p>
         </div>
+        <button id="btnSaveInv" class="btn p" type="button">Simpan perubahan</button>
       </div>
 
       <div class="nl-card">
@@ -287,7 +300,7 @@
 
     el.querySelector("#nlAddInvForm").addEventListener("submit", (e) => {
       e.preventDefault();
-      const list = loadArr(K_INV, DEFAULT_INV);
+      const list = current();
       list.push({
         id: "i" + Date.now(),
         name: document.getElementById("niName").value.trim(),
@@ -296,27 +309,22 @@
         min: +document.getElementById("niMin").value || 0,
         usagePerDay: +document.getElementById("niUse").value || 0.1
       });
-      save(K_INV, list);
+      renderInventaris(list);
+    });
+
+    el.querySelector("#btnSaveInv").addEventListener("click", () => {
+      save(K_INV, current());
       renderInventaris();
       updateNaraTips();
     });
 
     el.querySelectorAll("[data-stock]").forEach((inp) => {
-      inp.addEventListener("change", () => {
-        const list = loadArr(K_INV, DEFAULT_INV).map((i) =>
-          i.id === inp.dataset.stock ? { ...i, stock: Math.max(0, +inp.value || 0) } : i
-        );
-        save(K_INV, list);
-        renderInventaris();
-        updateNaraTips();
-      });
+      inp.addEventListener("change", () => redraw(current()));
     });
 
     el.querySelectorAll("[data-del-inv]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        save(K_INV, loadArr(K_INV, DEFAULT_INV).filter((i) => i.id !== btn.dataset.delInv));
-        renderInventaris();
-        updateNaraTips();
+        redraw(current().filter((i) => i.id !== btn.dataset.delInv));
       });
     });
   }
@@ -326,6 +334,7 @@
     const el = document.getElementById("v-harga");
     if (!el) return;
     const items = getCatalog();
+    el.dataset.draft = "";
 
     const rowsHtml = items.map((p, idx) => `
       <div class="mp-row-prod" data-prod-id="${esc(p.id)}" data-last-month="${p.lastMonth}" data-sold="${p.sold}">
@@ -369,31 +378,26 @@
     }));
 
     el.querySelector("#btnAddProduct")?.addEventListener("click", () => {
-      const current = readDomRows();
-      current.push({
-        id: "p" + Date.now(),
-        name: `Produk ${current.length + 1}`,
-        price: 25000,
-        hpp: 9000,
-        units: 100,
-        sold: 100,
-        lastMonth: 100
-      });
-      syncCatalog(current);
-      renderHarga();
-      updateNaraTips();
+      const wrap = el.querySelector("#productRows");
+      const n = wrap.children.length + 1;
+      const row = document.createElement("div");
+      row.className = "mp-row-prod";
+      row.dataset.prodId = "p" + Date.now();
+      row.dataset.sold = row.dataset.lastMonth = "100";
+      row.innerHTML = `<div><label>Nama produk</label><input class="product-name" value="Produk ${n}" /></div>
+        <div><label>Harga jual (Rp)</label><input class="product-price" type="number" min="0" value="25000" /></div>
+        <div><label>HPP/unit (Rp)</label><input class="product-hpp" type="number" min="0" value="9000" /></div>
+        <div><label>Target unit/bulan</label><input class="product-units" type="number" min="0" value="100" /></div>
+        <button class="btn d remove-product" type="button" aria-label="Hapus produk">×</button>`;
+      wrap.appendChild(row);
+      el.dataset.draft = "1";
     });
 
     el.querySelector("#productRows")?.addEventListener("click", (e) => {
       const del = e.target.closest(".remove-product");
-      if (!del) return;
-      const current = readDomRows();
-      if (current.length <= 1) return;
-      const rowEl = del.closest(".mp-row-prod");
-      const id = rowEl?.dataset.prodId;
-      syncCatalog(current.filter((p) => p.id !== id));
-      renderHarga();
-      updateNaraTips();
+      if (!del || el.querySelectorAll("#productRows .mp-row-prod").length <= 1) return;
+      del.closest(".mp-row-prod").remove();
+      el.dataset.draft = "1";
     });
 
     el.querySelector("#btnSaveProducts")?.addEventListener("click", () => {
