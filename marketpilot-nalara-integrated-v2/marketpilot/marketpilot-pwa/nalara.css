@@ -1,4 +1,9 @@
 /* === NALARA MODULES & NARA ASSISTANT === */
+#v-performa, #v-inventaris, #v-harga, #v-strategi {
+  position: relative;
+  overflow-x: clip;
+}
+
 .nl-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 18px; }
 .nl-kpi { padding: 16px 18px; border-radius: 14px; border: 1px solid var(--line, rgba(148,163,184,.25)); background: var(--card, #fff); }
 .nl-kpi small { display: block; color: var(--mute, #64748b); font-size: 12px; margin-bottom: 6px; }
@@ -7,7 +12,8 @@
 .nl-kpi .trend.down { background: rgba(239,68,68,.12); color: #dc2626; }
 .nl-kpi .trend.neutral { background: rgba(99,91,255,.12); color: #635BFF; }
 
-.nl-card { padding: 20px; border-radius: 16px; border: 1px solid var(--line, rgba(148,163,184,.25)); background: var(--card, #fff); margin-bottom: 18px; }
+.nl-card { padding: 20px; border-radius: 16px; border: 1px solid var(--line, rgba(148,163,184,.25)); background: var(--card, #fff); margin-bottom: 18px; position: relative; }
+.nl-card.tscroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .nl-card-h { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
 .nl-card h3 { margin: 0; font-size: 16px; }
 
@@ -15,8 +21,14 @@
 .nl-form-grid label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 4px; color: var(--mute, #64748b); }
 .nl-form-grid input, .nl-form-grid select { width: 100%; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line, rgba(148,163,184,.35)); background: var(--bg, #fff); color: inherit; font-size: 13.5px; }
 
-.nl-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
-.nl-table th, .nl-table td { text-align: left; padding: 10px 10px; border-bottom: 1px solid var(--line, rgba(148,163,184,.18)); vertical-align: middle; }
+.nl-table { width: 100%; border-collapse: collapse; font-size: 13.5px; position: relative; }
+.nl-table th, .nl-table td {
+  position: static !important;
+  text-align: left;
+  padding: 10px 10px;
+  border-bottom: 1px solid var(--line, rgba(148,163,184,.18));
+  vertical-align: middle;
+}
 .nl-table th { font-size: 12px; text-transform: uppercase; letter-spacing: .03em; color: var(--mute, #64748b); font-weight: 600; }
 .nl-table td.num, .nl-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .nl-inline-in { width: 78px; padding: 5px 8px; border-radius: 8px; border: 1px solid var(--line, rgba(148,163,184,.35)); background: transparent; color: inherit; font-size: 13px; text-align: right; }
