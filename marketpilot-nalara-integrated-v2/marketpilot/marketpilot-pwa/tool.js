@@ -92,7 +92,8 @@ function selectCompetitor(p) {
 document.addEventListener("click", (e) => {
   const box = $("selectedPlaceBox");
   if (!box || box.style.display === "none") return;
-  if (e.target.closest("#selectedPlaceBox, #competitorList, .gm-style-iw, .leaflet-popup")) return;
+  const keep = "#selectedPlaceBox, #competitorList, #map, #radar, .gm-style-iw, .leaflet-popup";
+  if (e.composedPath().some((el) => el.matches?.(keep))) return;
   hideSelectedBox();
   map?.closeInfoWindow?.();
 });
@@ -178,6 +179,7 @@ $("radar")?.addEventListener("click", (e) => {
   const y = (e.clientY - r.top) * c.height / r.height;
   const hit = state.radarPoints.find((i) => Math.hypot(x - i.px, y - i.py) <= 12);
   if (hit) selectCompetitor(hit.place);
+  else hideSelectedBox();
 });
 
 function setView(radar) {
