@@ -21,9 +21,19 @@
 .nl-form-grid label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 4px; color: var(--mute, #64748b); }
 .nl-form-grid input, .nl-form-grid select { width: 100%; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line, rgba(148,163,184,.35)); background: var(--bg, #fff); color: inherit; font-size: 13.5px; }
 
-.nl-table { width: 100%; border-collapse: collapse; font-size: 13.5px; position: relative; }
-.nl-table th, .nl-table td {
-  position: static !important;
+.nl-table {
+  display: table;
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: auto;
+  font-size: 13.5px;
+}
+.nl-table thead { display: table-header-group; }
+.nl-table tbody { display: table-row-group; }
+.nl-table tr { display: table-row; }
+.nl-table th,
+.nl-table td {
+  display: table-cell;
   text-align: left;
   padding: 10px 10px;
   border-bottom: 1px solid var(--line, rgba(148,163,184,.18));
