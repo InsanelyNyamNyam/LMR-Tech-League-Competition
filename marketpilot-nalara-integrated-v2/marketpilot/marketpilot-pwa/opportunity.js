@@ -3,12 +3,9 @@
   const OVERPASS_URL = "https://overpass-api.de/api/interpreter";
   const PRODUCT_KEY = "mp_products";
   const SALES_KEY = "nl_sales_v2";
-  const OPP_CACHE_KEY = "mp_opp_inputs_v1";
   const $ = (id) => document.getElementById(id);
   const idr = (v) => "Rp " + Math.round(Number(v) || 0).toLocaleString("id-ID");
   const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-
-  let hydratingCache = false;
 
   function fixedCostDetails() {
     return [...document.querySelectorAll("#fixedCostRows .mp-row-cost")].map((row) => ({
@@ -26,7 +23,7 @@
     box.textContent = `Total biaya tetap: ${idr(salary + other)} (gaji pegawai ${idr(salary)} + biaya lainnya ${idr(other)})`;
   }
 
-  function addFixedCostRow(initial = null) {
+  function addFixedCostRow() {
     const wrap = $("fixedCostRows");
     if (!wrap) return;
     const row = document.createElement("div");
@@ -34,54 +31,8 @@
     row.innerHTML = `<div><label>Nama biaya</label><input class="fixed-cost-name" placeholder="Contoh: Listrik, air, internet" /></div>
       <div><label>Biaya per bulan (Rp)</label><input class="fixed-cost-amount" type="number" min="0" value="0" /></div>
       <button class="btn d remove-fixed-cost" type="button" aria-label="Hapus biaya">×</button>`;
-    if (initial) {
-      const n = row.querySelector(".fixed-cost-name");
-      const a = row.querySelector(".fixed-cost-amount");
-      if (n) n.value = initial.name ?? "";
-      if (a) a.value = initial.amount ?? 0;
-    }
     wrap.appendChild(row);
     updateFixedCostSummary();
-  }
-
-  function saveOpportunityCache() {
-    const payload = {
-      savedAt: new Date().toISOString(),
-      capital: $("capitalInput")?.value ?? "25000000",
-      employeeSalary: $("employeeSalaryInput")?.value ?? "4000000",
-      variableExtra: $("variableExtraInput")?.value ?? "2000",
-      fixedCosts: fixedCostDetails(),
-    };
-    try {
-      localStorage.setItem(OPP_CACHE_KEY, JSON.stringify(payload));
-    } catch {}
-  }
-
-  function loadOpportunityCache() {
-    let raw = null;
-    try {
-      raw = JSON.parse(localStorage.getItem(OPP_CACHE_KEY) || "null");
-    } catch {
-      raw = null;
-    }
-    if (!raw) return;
-
-    hydratingCache = true;
-    try {
-      if ($("capitalInput") && raw.capital !== undefined) $("capitalInput").value = raw.capital;
-      if ($("employeeSalaryInput") && raw.employeeSalary !== undefined) $("employeeSalaryInput").value = raw.employeeSalary;
-      if ($("variableExtraInput") && raw.variableExtra !== undefined) $("variableExtraInput").value = raw.variableExtra;
-
-      const wrap = $("fixedCostRows");
-      if (wrap && Array.isArray(raw.fixedCosts) && raw.fixedCosts.length) {
-        wrap.innerHTML = "";
-        raw.fixedCosts.forEach((item) => addFixedCostRow(item));
-      } else {
-        updateFixedCostSummary();
-      }
-    } finally {
-      hydratingCache = false;
-    }
   }
 
   function readSharedProducts() {
@@ -118,9 +69,6 @@
 
   function calcOpportunity() {
     if (typeof state === "undefined" || typeof MPDemo === "undefined") return;
-    saveOpportunityCache();
-    window.MPStateGuard?.markClean?.("analisis");
-
     const capital = Math.max(0, Number($("capitalInput")?.value) || 0);
     const employeeSalary = Math.max(0, Number($("employeeSalaryInput")?.value) || 0);
     const fixedCostItems = fixedCostDetails();
@@ -233,33 +181,15 @@
   }
 
   function bind() {
-    loadOpportunityCache();
-
-    $("btnAddFixedCost")?.addEventListener("click", () => {
-      addFixedCostRow();
-      if (!hydratingCache) window.MPStateGuard?.markDirty?.("analisis");
-    });
+    $("btnAddFixedCost")?.addEventListener("click", addFixedCostRow);
     $("fixedCostRows")?.addEventListener("click", (e) => {
       if (e.target.closest(".remove-fixed-cost")) {
         e.target.closest(".mp-row-cost")?.remove();
         updateFixedCostSummary();
-        if (!hydratingCache) window.MPStateGuard?.markDirty?.("analisis");
       }
     });
-    $("fixedCostRows")?.addEventListener("input", () => {
-      updateFixedCostSummary();
-      if (!hydratingCache) window.MPStateGuard?.markDirty?.("analisis");
-    });
-    $("employeeSalaryInput")?.addEventListener("input", () => {
-      updateFixedCostSummary();
-      if (!hydratingCache) window.MPStateGuard?.markDirty?.("analisis");
-    });
-    $("capitalInput")?.addEventListener("input", () => {
-      if (!hydratingCache) window.MPStateGuard?.markDirty?.("analisis");
-    });
-    $("variableExtraInput")?.addEventListener("input", () => {
-      if (!hydratingCache) window.MPStateGuard?.markDirty?.("analisis");
-    });
+    $("fixedCostRows")?.addEventListener("input", updateFixedCostSummary);
+    $("employeeSalaryInput")?.addEventListener("input", updateFixedCostSummary);
     $("btnCalcScore")?.addEventListener("click", calcOpportunity);
 
     window.addEventListener("mp:products-updated", renderAnalysisProductSummary);
@@ -273,8 +203,6 @@
   window.MPOpportunity = {
     getOverpassUrl: () => OVERPASS_URL,
     calcOpportunity,
-    saveCache: saveOpportunityCache,
-    loadCache: loadOpportunityCache,
     refreshProductSummary: renderAnalysisProductSummary
   };
 })();
