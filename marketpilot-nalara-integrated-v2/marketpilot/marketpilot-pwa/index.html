@@ -21,6 +21,37 @@
 <link rel="stylesheet" href="app.css" />
 <link rel="stylesheet" href="nalara.css" />
 <style>
+  #map .gm-style .gm-style-iw-c,
+  #map .gm-style .gm-style-iw-d,
+  #hmap .gm-style .gm-style-iw-c,
+  #hmap .gm-style .gm-style-iw-d,
+  #omap .gm-style .gm-style-iw-c,
+  #omap .gm-style .gm-style-iw-d {
+    background: #ffffff !important;
+    color: #101828 !important;
+  }
+  #map .gm-style .gm-style-iw-d *,
+  #hmap .gm-style .gm-style-iw-d *,
+  #omap .gm-style .gm-style-iw-d * {
+    color: #101828 !important;
+  }
+  #map .gm-style .gm-style-iw-d a,
+  #hmap .gm-style .gm-style-iw-d a,
+  #omap .gm-style .gm-style-iw-d a {
+    color: #ffffff !important;
+  }
+  #map .gm-style-iw-tc::after,
+  #hmap .gm-style-iw-tc::after,
+  #omap .gm-style-iw-tc::after {
+    background: #ffffff !important;
+  }
+  /* Leaflet popup fallback */
+  .leaflet-popup-content-wrapper,
+  .leaflet-popup-tip {
+    background: #ffffff !important;
+    color: #101828 !important;
+  }
+
   .mp-box{margin-top:12px;border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--card)}
   .mp-row-cost{display:grid;grid-template-columns:1.2fr 1fr auto;gap:8px;align-items:end}
   .mp-row-prod{display:grid;grid-template-columns:1.2fr repeat(3,1fr) auto;gap:8px;align-items:end;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--paper)}
