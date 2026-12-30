@@ -455,68 +455,83 @@ function route() {
     $("employeeSalaryInput")?.dispatchEvent(new Event("input")); // perbarui total biaya tetap
   }
 
-  // ---------- Status "sudah disimpan" per halaman ----------
-  const pages = {
-    analisis: { read: () => JSON.stringify(readPeluang()) },
-    harga: { view: "v-harga", read: () => JSON.stringify(values("#v-harga #productRows input")) },
-    inventaris: { view: "v-inventaris", read: () => JSON.stringify(values("#nlAddInvForm input")) },
+  // ---------- Apa saja yang dianggap belum disimpan ----------
+  let savedInputs, savedComps = state.competitors, savedDemo = state.demo;
+  const scanDirty = () =>
+    (state.competitors !== savedComps && state.competitors.length > 0) ||
+    (state.demo !== savedDemo && !!state.demo);
+  const analisisDirty = () =>
+    scanDirty() || (savedInputs !== undefined && JSON.stringify(readPeluang()) !== savedInputs);
+  const viewDirty = (id) => {
+    const el = $(id);
+    return !!el && (el.dataset.draft === "1" || [...el.querySelectorAll("input")].some((i) => i.value !== i.defaultValue));
   };
-  const isDirty = (p) => p?.saved !== undefined && p.read() !== p.saved;
+  const pages = {
+    analisis: analisisDirty,
+    harga: () => viewDirty("v-harga"),
+    inventaris: () => viewDirty("v-inventaris"),
+  };
 
   // Jalan setelah opportunity.js memasang tombol "tambah biaya".
   function init() {
     try { writePeluang(JSON.parse(localStorage.getItem(KEY))); } catch {}
-    Object.values(pages).forEach((p) => {
-      p.saved = p.read();
-      // Halaman yang digambar ulang berarti isinya sama dengan data tersimpan.
-      const el = p.view && $(p.view);
-      if (el) new MutationObserver(() => { p.saved = p.read(); }).observe(el, { childList: true });
-    });
+    savedInputs = JSON.stringify(readPeluang());
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();
 
+  // Input peluang di-cache saat hitung skor / simpan laporan,
+  // tapi peringatan baru hilang setelah "Simpan laporan".
+  let lastReport;
   document.addEventListener("click", (e) => {
-    if (!e.target.closest("#btnCalcScore, #btnSaveRep")) return;
+    if (e.target.closest("#btnSaveRep")) lastReport = reps()[0]?.id;
+  }, true);
+  document.addEventListener("click", (e) => {
+    const save = e.target.closest("#btnSaveRep");
+    if (!save && !e.target.closest("#btnCalcScore")) return;
     try {
       localStorage.setItem(KEY, JSON.stringify(readPeluang()));
-      pages.analisis.saved = pages.analisis.read();
-    } catch {}
+    } catch { return; }
+    if (!save) return;
+    savedInputs = JSON.stringify(readPeluang());
+    if (reps()[0]?.id !== lastReport) { savedComps = state.competitors; savedDemo = state.demo; }
   });
-
-  function discard(name) {
-    const p = pages[name];
-    if (p.view) $(p.view).innerHTML = ""; // digambar ulang saat dibuka lagi
-    else writePeluang(JSON.parse(p.saved));
-    p.saved = p.read();
-  }
 
   // ---------- Pindah halaman di dalam aplikasi ----------
   const pageOf = (url) => (url.split("#/")[1] || "").split("?")[0];
-  let asking = false;
+  let asking = false, allow = null;
 
   // Semua pindah halaman lewat sini dulu sebelum route() dijalankan.
   addEventListener("hashchange", (e) => {
     const from = pageOf(e.oldURL), to = pageOf(e.newURL);
-    if (from === to || to === "masuk" || !isDirty(pages[from])) return route();
+    const skip = from === to || to === "masuk" || to === allow || !pages[from]?.();
+    allow = null;
+    if (skip) return route();
     const target = new URL(e.newURL).hash;
     history.replaceState(null, "", "#/" + from);
     if (asking) return;
     asking = true;
-    ask("Perubahan belum disimpan", "Kalau pindah halaman sekarang, perubahanmu akan hilang.", "Buang perubahan").then((ok) => {
+    const stays = from === "analisis"; // hasil analisis masih ada selama web tidak ditutup
+    ask(
+      "Perubahan belum disimpan",
+      stays ? "Hasil analisis belum disimpan dan akan hilang kalau web ditutup atau di-reload." : "Kalau pindah halaman sekarang, perubahanmu akan hilang.",
+      stays ? "Tetap pindah" : "Buang perubahan"
+    ).then((ok) => {
       asking = false;
       if (!ok) return;
-      discard(from);
+      if (!stays) { const el = $("v-" + from); el.innerHTML = ""; el.dataset.draft = ""; }
+      else allow = pageOf(target);
       location.hash = target;
     });
   });
 
   // ---------- Tutup tab / reload / keluar web ----------
   addEventListener("beforeunload", (e) => {
-    if (!Object.values(pages).some(isDirty)) return;
+    if (!Object.values(pages).some((dirty) => dirty())) return;
     e.preventDefault();
     e.returnValue = "";
   });
+  console.info("Peringatan belum-disimpan aktif (v2)");
 }
 applyTheme(); route();
 })();
