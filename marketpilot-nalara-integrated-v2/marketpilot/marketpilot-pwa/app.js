@@ -12,7 +12,7 @@ const NAV = [["beranda", "Beranda", "Beranda", '<path d="M3 11l9-8 9 8v10H3z"/>'
   ["wawasan", "Wawasan pasar", "Wawasan", '<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>'], ["laporan", "Laporan", "Laporan", '<path d="M6 3h9l4 4v14H6z"/>'],
   ["performa", "Performa bisnis", "Performa", '<path d="M3 17l6-6 4 4 8-8"/>'],
   ["inventaris", "Inventaris", "Stok", '<path d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>'],
-  ["harga", "Harga produk", "Harga", '<path d="M20 12l-8 8-8-8V4h8l8 8z"/>'],
+  ["harga", "List produk", "Produk", '<path d="M20 12l-8 8-8-8V4h8l8 8z"/>'],
   ["strategi", "Strategi AI", "Strategi", '<circle cx="12" cy="12" r="9"/><path d="M9 12l2 2 4-4"/>'], ["akun", "Akun", "Akun", '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 15-5 16 0"/>']];
 const LBL = Object.fromEntries(NAV.map((n) => [n[0], n[1]]));
 const LOGO = '<svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#101828" stroke="#344054"/><circle cx="16" cy="16" r="9" fill="none" stroke="#22D3EE" stroke-width="2.4"/><circle cx="16" cy="16" r="3.2" fill="#635BFF"/></svg>MarketPilot';
@@ -247,7 +247,12 @@ function renderHome() {
   compMarkers.push({ lat: cLat, lon: cLon, title: b.name || "Lokasi usaha", color: "#22D3EE" });
   hm?.setMarkers(compMarkers);
 }
-function enterTool() { applyBiz(); map?.invalidateSize(); drawRadar(); }
+function enterTool() {
+  applyBiz();
+  window.MPOpportunity?.refreshProductSummary?.();
+  map?.invalidateSize();
+  drawRadar();
+}
 function saveReport() {
   if (!state.competitors.length && state.score === null) return toast("Pindai kompetitor dulu, baru simpan laporan.", true);
   if (state.score === null) window.MPOpportunity?.calcOpportunity?.();
@@ -272,7 +277,8 @@ function barRow(label, value, max, inside, text) {
 function renderInsights() {
   applyBiz(); const d = state.demo, n = state.competitors.length; $("wAge").value = $("ageTarget").value;
   $("wSub").textContent = d ? `${d.region.name}, data BPS tahun ${d.dataset.year}` : "Wilayah usahamu";
-  $("wEmpty").hidden = !!(d || n); $("wOut").hidden = !d; $("wDirP").hidden = !n;
+  const cachedComps = state.competitors.length ? state.competitors : (reps()[0]?.comps || []);
+  $("wEmpty").hidden = !!(d || n || cachedComps.length); $("wOut").hidden = !d; $("wDirP").hidden = !n;
   const ins = [];
   if (d) {
     const t = targetRange(), s = MPDemo.segmentStats(d, t.lo, t.hi), pr = MPDemo.segmentStats(d, 15, 64), dep = MPDemo.dependencyRatio(d);
@@ -298,6 +304,16 @@ function renderInsights() {
     tips.push("Survei lapangan dulu sebelum memutuskan."); ins.push(["r", "Rekomendasi otomatis (berbasis aturan)", tips.join(" ")]);
   }
   $("wIns").innerHTML = ins.map(([c, t, x], i) => `<div class="ins" ${i ? "" : 'style="border-top:0"'}><span class="tag ${c}">${esc(t)}</span><p>${esc(x)}</p></div>`).join("");
+
+  if ($("wCompP")) $("wCompP").hidden = !cachedComps.length;
+  if ($("wCompList") && cachedComps.length) {
+    const b = biz();
+    if ($("wCompSub")) $("wCompSub").textContent = `${cachedComps.length} tempat dari cache pindai terakhir.`;
+    $("wCompList").innerHTML = cachedComps.map((c) => {
+      const m = b && !Number.isNaN(+b.lat) && !Number.isNaN(+b.lon) ? `${Math.round(dist(+b.lat, +b.lon, c.lat, c.lon))} m` : "";
+      return `<li><b>${esc(c.name)}</b>${m ? `<span class="muted">${m}</span>` : ""}</li>`;
+    }).join("");
+  }
 }
 
 /* laporan */
