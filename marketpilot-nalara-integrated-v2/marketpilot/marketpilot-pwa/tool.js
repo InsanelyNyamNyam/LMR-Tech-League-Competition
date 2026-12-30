@@ -1,5 +1,7 @@
 const $ = (id) => document.getElementById(id);
 const D = window.MPDemo;
+// Alamat backend FastAPI. Kosong = backend yang sama dengan halaman ini.
+// Isi mis. "https://api.contoh.id" bila PWA di-host terpisah.
 const API_BASE = "";
 const OVERPASS_FALLBACKS = [
   "https://overpass-api.de/api/interpreter",
@@ -23,56 +25,6 @@ const state = {
   regDomain: null
 };
 
-const dirtyViews = { analisis: false, inventaris: false, harga: false };
-let analysisNoticeEl = null;
-
-function renderAnalysisDirtyNotice() {
-  const wrap = document.querySelector("#v-analisis .wrap");
-  if (!wrap) return;
-  if (!analysisNoticeEl) {
-    analysisNoticeEl = document.createElement("div");
-    analysisNoticeEl.setAttribute("role", "status");
-    analysisNoticeEl.style.cssText =
-      "grid-column:1/-1;padding:10px 14px;border-radius:8px;border:1px solid var(--hot-bd,#FDA29B);background:var(--hot-bg,#FEF3F2);color:var(--hot-tx,#B42318);font-weight:600;font-size:.84rem;display:none";
-    analysisNoticeEl.textContent = "Perubahan di Analisis kompetitor belum disimpan ke laporan.";
-    wrap.prepend(analysisNoticeEl);
-  }
-  analysisNoticeEl.style.display = dirtyViews.analisis ? "block" : "none";
-}
-
-window.MPStateGuard = Object.assign(window.MPStateGuard || {}, {
-  markDirty(key) {
-    if (key in dirtyViews) {
-      dirtyViews[key] = true;
-      if (key === "analisis") renderAnalysisDirtyNotice();
-    }
-  },
-  markClean(key) {
-    if (key in dirtyViews) {
-      dirtyViews[key] = false;
-      if (key === "analisis") renderAnalysisDirtyNotice();
-    }
-  },
-  setDirty(key, val) {
-    if (key in dirtyViews) {
-      dirtyViews[key] = Boolean(val);
-      if (key === "analisis") renderAnalysisDirtyNotice();
-    }
-  },
-  hasDirty: () => dirtyViews.analisis || dirtyViews.inventaris || dirtyViews.harga
-});
-
-window.addEventListener("beforeunload", (e) => {
-  if (!window.MPStateGuard.hasDirty()) return;
-  e.preventDefault();
-  e.returnValue = "";
-});
-
-["locationQuery", "radiusInput", "categorySelect", "regProv", "regKab", "ageTarget", "ageMin", "ageMax"].forEach((id) => {
-  $(id)?.addEventListener("input", () => window.MPStateGuard.markDirty("analisis"));
-  $(id)?.addEventListener("change", () => window.MPStateGuard.markDirty("analisis"));
-});
-
 const getRadiusMeters = () => {
   const km = parseFloat($("radiusInput")?.value);
   if (Number.isNaN(km) || km <= 0) return 1000;
@@ -87,6 +39,7 @@ const hideSelectedBox = () => {
   if ($("selectedPlaceBox")) $("selectedPlaceBox").style.display = "none";
 };
 
+// Menggunakan MPMapAdapter (Google Maps JS API jika tersedia, fallback ke Leaflet)
 const map = window.MPMapAdapter
   ? window.MPMapAdapter.create("map", {
       lat: state.lat,
@@ -135,6 +88,7 @@ function selectCompetitor(p) {
   drawRadar();
 }
 
+// Klik di luar kotak detail menutup kotak & InfoWindow
 document.addEventListener("click", (e) => {
   const box = $("selectedPlaceBox");
   if (!box || box.style.display === "none") return;
@@ -264,13 +218,13 @@ $("btnGeocode")?.addEventListener("click", async () => {
     renderDemo();
     state.regionKey = null;
     syncRegion();
-    window.MPStateGuard.markDirty("analisis");
   } catch (err) {
     showError(`Error Nominatim: ${err.message}`);
     setStatus("Pencarian lokasi gagal.");
   }
 });
 
+/* ---- Dialog loading & Overpass multi-endpoint ---- */
 const overlay = $("scanOverlay");
 const stageText = (s) => s < 4
   ? "Mengirim permintaan ke server Overpass…"
@@ -405,7 +359,6 @@ $("btnScanOverpass")?.addEventListener("click", async () => {
       };
     }).filter(Boolean);
     renderCompetitors(places);
-    window.MPStateGuard.markDirty("analisis");
     setStatus(`Selesai: ${places.length} kompetitor ditemukan dalam ${((Date.now() - t0) / 1000).toFixed(1)} detik.`);
   } catch (err) {
     const cancelled = err.name === "AbortError";
@@ -432,6 +385,7 @@ function updateMarketKpis() {
   if ($("kpiLevel")) $("kpiLevel").textContent = levelOf(d);
 }
 
+/* ---- Demografi BPS (lewat backend proxy; fallback Nominatim untuk wilayah) ---- */
 (function initAgeSelect() {
   const sel = $("ageTarget");
   if (!sel || !D?.PRESETS) return;
@@ -726,9 +680,11 @@ $("regKab")?.addEventListener("input", () => { state.regDomain = domainFromInput
   }
 }));
 
+/* ---- isi wilayah awal ---- */
 if (navigator.onLine) { loadProvinceList(); syncRegion(); }
 addEventListener("online", () => { if (!state.regionKey && !($("regKab")?.value || "").trim()) syncRegion(); });
 
+/* ---- PWA ---- */
 if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
 let installEvt = null;
 addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installEvt = e; if ($("btnInstall")) $("btnInstall").hidden = false; });
