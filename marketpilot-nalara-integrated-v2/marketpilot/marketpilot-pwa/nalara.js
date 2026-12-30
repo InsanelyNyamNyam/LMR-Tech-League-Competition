@@ -1,13 +1,14 @@
 (function () {
-  const K_SALES = "nl_sales_v2";
-  const K_INV   = "nl_inv_v2";
-  const K_DEC   = "nl_dec_v2";
+  const K_PRODUCTS = "mp_products";
+  const K_SALES    = "nl_sales_v2";
+  const K_INV      = "nl_inv_v2";
+  const K_DEC      = "nl_dec_v2";
 
-  const DEFAULT_SALES = [
-    { id: "s1", name: "Es Kopi Susu Aren", price: 24000, hpp: 9000, sold: 512, lastMonth: 460 },
-    { id: "s2", name: "Rice Bowl Ayam Sambal Matah", price: 32000, hpp: 13500, sold: 284, lastMonth: 265 },
-    { id: "s3", name: "Matcha Latte", price: 28000, hpp: 9500, sold: 196, lastMonth: 210 },
-    { id: "s4", name: "Croissant Butter", price: 22000, hpp: 10000, sold: 145, lastMonth: 120 }
+  const DEFAULT_PRODUCTS = [
+    { id: "s1", name: "Es Kopi Susu Aren", price: 24000, hpp: 9000, units: 512, lastMonth: 460 },
+    { id: "s2", name: "Rice Bowl Ayam Sambal Matah", price: 32000, hpp: 13500, units: 284, lastMonth: 265 },
+    { id: "s3", name: "Matcha Latte", price: 28000, hpp: 9500, units: 196, lastMonth: 210 },
+    { id: "s4", name: "Croissant Butter", price: 22000, hpp: 10000, units: 145, lastMonth: 120 }
   ];
 
   const DEFAULT_INV = [
@@ -17,16 +18,108 @@
     { id: "i4", name: "Cup 16oz + Lid", stock: 420, unit: "pcs", min: 300, usagePerDay: 45 }
   ];
 
-  const load = (k, def) => {
-    try { const v = JSON.parse(localStorage.getItem(k)); return Array.isArray(v) && v.length ? v : def; }
-    catch { return def; }
+  const loadArr = (k, def) => {
+    try {
+      const v = JSON.parse(localStorage.getItem(k));
+      return Array.isArray(v) && v.length ? v : def;
+    } catch {
+      return def;
+    }
   };
   const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
   const rp = (n) => "Rp" + Math.round(n || 0).toLocaleString("id-ID");
-  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[c]));
+
+  function normalizeProducts(rawList, salesMap) {
+    return rawList.map((p, idx) => {
+      const id = p.id || "p" + (idx + 1);
+      const prevSales = salesMap.get(id) ?? salesMap.get(p.name) ?? null;
+      const units = Math.max(0, Number(p.units ?? p.sold ?? 0) || 0);
+      const sold = prevSales != null ? Math.max(0, Number(prevSales.sold ?? units) || 0) : units;
+      const lastMonth = Math.max(0, Number(p.lastMonth ?? prevSales?.lastMonth ?? sold) || 0);
+      return {
+        id,
+        name: String(p.name || `Produk ${idx + 1}`).trim() || `Produk ${idx + 1}`,
+        price: Math.max(0, Number(p.price) || 0),
+        hpp: Math.max(0, Number(p.hpp) || 0),
+        units,
+        sold,
+        lastMonth
+      };
+    });
+  }
+
+  function getCatalog() {
+    const salesArr = loadArr(K_SALES, []);
+    const salesMap = new Map();
+    salesArr.forEach((s) => {
+      if (s.id) salesMap.set(s.id, s);
+      if (s.name) salesMap.set(s.name, s);
+    });
+
+    const rawProd = window.MPProducts?.load
+      ? window.MPProducts.load()
+      : loadArr(K_PRODUCTS, DEFAULT_PRODUCTS);
+
+    const items = normalizeProducts(rawProd, salesMap);
+    return items.length ? items : DEFAULT_PRODUCTS.map((d) => ({ ...d, sold: d.units }));
+  }
+
+  function syncCatalog(items, emit = true) {
+    const clean = items.map((p, idx) => ({
+      id: p.id || "p" + (idx + 1),
+      name: String(p.name || `Produk ${idx + 1}`).trim() || `Produk ${idx + 1}`,
+      price: Math.max(0, Number(p.price) || 0),
+      hpp: Math.max(0, Number(p.hpp) || 0),
+      units: Math.max(0, Number(p.units ?? p.sold ?? 0) || 0),
+      lastMonth: Math.max(0, Number(p.lastMonth ?? p.sold ?? p.units ?? 0) || 0)
+    }));
+
+    if (window.MPProducts?.save) {
+      window.MPProducts.save(clean);
+    } else {
+      save(K_PRODUCTS, clean);
+    }
+
+    save(K_SALES, items.map((p, idx) => ({
+      id: p.id || "p" + (idx + 1),
+      name: p.name,
+      price: Math.max(0, Number(p.price) || 0),
+      hpp: Math.max(0, Number(p.hpp) || 0),
+      sold: Math.max(0, Number(p.sold ?? p.units ?? 0) || 0),
+      lastMonth: Math.max(0, Number(p.lastMonth ?? p.sold ?? p.units ?? 0) || 0)
+    })));
+
+    if (emit && !window.MPProducts?.save) {
+      window.dispatchEvent(new CustomEvent("mp:products-updated", { detail: clean }));
+    }
+  }
+
+  window.MPProducts = window.MPProducts || {
+    KEY: K_PRODUCTS,
+    load() {
+      const raw = loadArr(K_PRODUCTS, null);
+      if (raw) return raw;
+      const sales = loadArr(K_SALES, DEFAULT_PRODUCTS);
+      return sales.map((s, i) => ({
+        id: s.id || "p" + (i + 1),
+        name: s.name,
+        price: Number(s.price) || 0,
+        hpp: Number(s.hpp) || 0,
+        units: Number(s.units ?? s.sold ?? 0) || 0,
+        lastMonth: Number(s.lastMonth ?? s.sold ?? 0) || 0
+      }));
+    },
+    save(list) {
+      save(K_PRODUCTS, list);
+      window.dispatchEvent(new CustomEvent("mp:products-updated", { detail: list }));
+    }
+  };
 
   function getTotals() {
-    const items = load(K_SALES, DEFAULT_SALES);
+    const items = getCatalog();
     let rev = 0, cost = 0, units = 0, lastRev = 0;
     items.forEach((p) => {
       rev += p.price * p.sold;
@@ -45,7 +138,7 @@
     const body = document.getElementById("naraBody");
     if (!body) return;
     const { items, rev, margin, revGrowth } = getTotals();
-    const inv = load(K_INV, DEFAULT_INV);
+    const inv = loadArr(K_INV, DEFAULT_INV);
     const crit = inv.filter((i) => i.usagePerDay > 0 && (i.stock / i.usagePerDay) <= 4);
     const top = [...items].sort((a, b) => (b.price * b.sold) - (a.price * a.sold))[0];
 
@@ -60,7 +153,7 @@
     body.innerHTML = tips.map((t) => `<div class="nara-tip">${t}</div>`).join("");
   }
 
-  /* ================= 1. PERFORMA BISNIS (LIVE INPUT + STATISTIK) ================= */
+  /* ================= 1. PERFORMA BISNIS (TANPA INPUT PRODUK) ================= */
   function renderPerforma() {
     const el = document.getElementById("v-performa");
     if (!el) return;
@@ -75,7 +168,7 @@
       const growth = p.lastMonth > 0 ? ((p.sold - p.lastMonth) / p.lastMonth) * 100 : 0;
       const barW = (pRev / maxRev) * 100;
       return `<tr>
-        <td><b>${esc(p.name)}</b><div class="muted" style="font-size:11.5px">Jual ${rp(p.price)} · HPP ${rp(p.hpp)}</div></td>
+        <td><b>${esc(p.name)}</b><div class="muted" style="font-size:11.5px">Jual ${rp(p.price)} · HPP ${rp(p.hpp)} · Target ${p.units}</div></td>
         <td class="num"><input class="nl-inline-in" type="number" min="0" data-sold="${p.id}" value="${p.sold}" aria-label="Terjual ${esc(p.name)}" /></td>
         <td class="num"><span class="nl-badge ${growth >= 0 ? "ok" : "crit"}">${growth >= 0 ? "+" : ""}${growth.toFixed(1)}%</span></td>
         <td class="num">${rp(pRev)}</td>
@@ -87,7 +180,6 @@
             <small style="width:42px;text-align:right">${share.toFixed(1)}%</small>
           </div>
         </td>
-        <td class="num"><button class="btn s d" data-del-sale="${p.id}" type="button" title="Hapus">&times;</button></td>
       </tr>`;
     }).join("");
 
@@ -95,8 +187,9 @@
       <div class="hd">
         <div>
           <h1>Performa Bisnis</h1>
-          <p class="muted" style="margin:4px 0 0">Masukkan jumlah terjual per bulan—semua statistik, laba kotor, dan simulasi AI langsung terhitung otomatis.</p>
+          <p class="muted" style="margin:4px 0 0">Daftar produk diambil dari <b>List produk</b>. Ubah jumlah terjual per bulan untuk update statistik &amp; simulasi AI.</p>
         </div>
+        <a class="btn" href="#/harga">Kelola List produk →</a>
       </div>
 
       <div class="nl-grid">
@@ -104,18 +197,6 @@
         <div class="nl-kpi"><small>Laba Kotor</small><b>${rp(profit)}</b><span class="trend neutral">Modal HPP ${rp(cost)}</span></div>
         <div class="nl-kpi"><small>Margin Kotor</small><b>${margin.toFixed(1)}%</b><span class="trend ${margin >= 50 ? "" : "down"}">${margin >= 50 ? "Sehat" : "Perlu optimasi"}</span></div>
         <div class="nl-kpi"><small>Total Terjual / Bulan</small><b>${units.toLocaleString("id-ID")}</b><span class="trend neutral">Rata-rata ${rp(aov)}/unit</span></div>
-      </div>
-
-      <div class="nl-card">
-        <div class="nl-card-h"><h3>Tambah Produk / Input Penjualan Bulanan</h3></div>
-        <form id="nlAddSaleForm" class="nl-form-grid">
-          <div><label for="nsName">Nama Menu / Produk</label><input id="nsName" required placeholder="Contoh: Es Teh Kampul" /></div>
-          <div><label for="nsPrice">Harga Jual (Rp)</label><input id="nsPrice" type="number" min="100" step="500" required placeholder="15000" /></div>
-          <div><label for="nsHpp">HPP / Modal (Rp)</label><input id="nsHpp" type="number" min="0" step="500" required placeholder="6000" /></div>
-          <div><label for="nsSold">Terjual / Bln (unit)</label><input id="nsSold" type="number" min="0" required placeholder="120" /></div>
-          <div><label for="nsLast">Bln Lalu (opsional)</label><input id="nsLast" type="number" min="0" placeholder="100" /></div>
-          <div><button class="btn p" type="submit" style="width:100%">+ Tambah</button></div>
-        </form>
       </div>
 
       <div class="nl-card tscroll">
@@ -133,47 +214,20 @@
               <th class="num">Laba Kotor</th>
               <th class="num">Margin</th>
               <th>Kontribusi Omzet</th>
-              <th class="num"></th>
             </tr>
           </thead>
-          <tbody>${rows || `<tr><td colspan="8" class="nl-empty">Belum ada data produk. Tambahkan di form atas.</td></tr>`}</tbody>
+          <tbody>${rows || `<tr><td colspan="7" class="nl-empty">Belum ada produk. Tambahkan di menu List produk.</td></tr>`}</tbody>
         </table>
       </div>
     </div>`;
 
-    el.querySelector("#nlAddSaleForm").addEventListener("submit", (e) => {
-      e.preventDefault();
-      const list = load(K_SALES, DEFAULT_SALES);
-      const sold = +document.getElementById("nsSold").value || 0;
-      const last = +document.getElementById("nsLast").value || sold;
-      list.push({
-        id: "s" + Date.now(),
-        name: document.getElementById("nsName").value.trim(),
-        price: +document.getElementById("nsPrice").value || 0,
-        hpp: +document.getElementById("nsHpp").value || 0,
-        sold,
-        lastMonth: last
-      });
-      save(K_SALES, list);
-      renderPerforma();
-      updateNaraTips();
-    });
-
     el.querySelectorAll("[data-sold]").forEach((inp) => {
       inp.addEventListener("change", () => {
-        const list = load(K_SALES, DEFAULT_SALES).map((p) =>
-          p.id === inp.dataset.sold ? { ...p, sold: Math.max(0, +inp.value || 0) } : p
+        const nextSold = Math.max(0, +inp.value || 0);
+        const list = getCatalog().map((p) =>
+          p.id === inp.dataset.sold ? { ...p, sold: nextSold } : p
         );
-        save(K_SALES, list);
-        renderPerforma();
-        updateNaraTips();
-      });
-    });
-
-    el.querySelectorAll("[data-del-sale]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const list = load(K_SALES, DEFAULT_SALES).filter((p) => p.id !== btn.dataset.delSale);
-        save(K_SALES, list);
+        syncCatalog(list);
         renderPerforma();
         updateNaraTips();
       });
@@ -184,7 +238,7 @@
   function renderInventaris() {
     const el = document.getElementById("v-inventaris");
     if (!el) return;
-    const inv = load(K_INV, DEFAULT_INV);
+    const inv = loadArr(K_INV, DEFAULT_INV);
 
     const rows = inv.map((i) => {
       const days = i.usagePerDay > 0 ? Math.floor(i.stock / i.usagePerDay) : 99;
@@ -233,7 +287,7 @@
 
     el.querySelector("#nlAddInvForm").addEventListener("submit", (e) => {
       e.preventDefault();
-      const list = load(K_INV, DEFAULT_INV);
+      const list = loadArr(K_INV, DEFAULT_INV);
       list.push({
         id: "i" + Date.now(),
         name: document.getElementById("niName").value.trim(),
@@ -249,7 +303,7 @@
 
     el.querySelectorAll("[data-stock]").forEach((inp) => {
       inp.addEventListener("change", () => {
-        const list = load(K_INV, DEFAULT_INV).map((i) =>
+        const list = loadArr(K_INV, DEFAULT_INV).map((i) =>
           i.id === inp.dataset.stock ? { ...i, stock: Math.max(0, +inp.value || 0) } : i
         );
         save(K_INV, list);
@@ -260,57 +314,109 @@
 
     el.querySelectorAll("[data-del-inv]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        save(K_INV, load(K_INV, DEFAULT_INV).filter((i) => i.id !== btn.dataset.delInv));
+        save(K_INV, loadArr(K_INV, DEFAULT_INV).filter((i) => i.id !== btn.dataset.delInv));
         renderInventaris();
         updateNaraTips();
       });
     });
   }
 
-  /* ================= 3. PENENTUAN HARGA PRODUK ================= */
+  /* ================= 3. LIST PRODUK (TERPUSAT) ================= */
   function renderHarga() {
     const el = document.getElementById("v-harga");
     if (!el) return;
+    const items = getCatalog();
+
+    const rowsHtml = items.map((p, idx) => `
+      <div class="mp-row-prod" data-prod-id="${esc(p.id)}" data-last-month="${p.lastMonth}" data-sold="${p.sold}">
+        <div><label>Nama produk</label><input class="product-name" value="${esc(p.name)}" placeholder="Produk ${idx + 1}" /></div>
+        <div><label>Harga jual (Rp)</label><input class="product-price" type="number" min="0" value="${p.price}" /></div>
+        <div><label>HPP/unit (Rp)</label><input class="product-hpp" type="number" min="0" value="${p.hpp}" /></div>
+        <div><label>Target unit/bulan</label><input class="product-units" type="number" min="0" value="${p.units}" /></div>
+        <button class="btn d remove-product" type="button" aria-label="Hapus produk">×</button>
+      </div>
+    `).join("");
+
+    const totalUnits = items.reduce((a, p) => a + (Number(p.units) || 0), 0);
+    const estRev = items.reduce((a, p) => a + (Number(p.price) || 0) * (Number(p.units) || 0), 0);
+
     el.innerHTML = `<div class="page">
-      <div class="hd"><div><h1>Penentuan Harga Produk</h1><p class="muted" style="margin:4px 0 0">Hitung HPP, target margin, dan posisi harga dibanding kompetitor sekitar.</p></div></div>
-      <div class="nl-card">
-        <div class="nl-slider-row"><label>HPP per Porsi <b id="prHppV">Rp11.000</b></label><input id="prHpp" type="range" min="3000" max="50000" step="500" value="11000" /></div>
-        <div class="nl-slider-row"><label>Target Margin Kotor (%) <b id="prMarV">60%</b></label><input id="prMar" type="range" min="20" max="85" step="1" value="60" /></div>
-        <div class="nl-slider-row"><label>Harga Rata-rata Kompetitor <b id="prCompV">Rp26.000</b></label><input id="prComp" type="range" min="8000" max="80000" step="1000" value="26000" /></div>
-        <div class="nl-grid" style="margin-top:16px;margin-bottom:0">
-          <div class="nl-kpi"><small>Rekomendasi Harga Jual</small><b id="prRec">Rp27.500</b></div>
-          <div class="nl-kpi"><small>Profit per Porsi</small><b id="prProf">Rp16.500</b></div>
-          <div class="nl-kpi"><small>Posisi vs Kompetitor</small><b id="prPos">+5,8%</b></div>
+      <div class="hd">
+        <div>
+          <h1>List produk</h1>
+          <p class="muted" style="margin:4px 0 0">Satu daftar produk yang dipakai otomatis oleh <b>Analisis kompetitor</b> dan <b>Performa bisnis</b>.</p>
+        </div>
+        <div class="row">
+          <button id="btnAddProduct" class="btn" type="button">＋ Tambah produk</button>
+          <button id="btnSaveProducts" class="btn p" type="button">Simpan daftar</button>
         </div>
       </div>
+
+      <section class="pnl">
+        <div id="productRows" style="display:grid;gap:8px">${rowsHtml}</div>
+        <div class="muted mt" id="prodListSummary">${items.length} produk · target ${totalUnits.toLocaleString("id-ID")} unit/bln · omzet target ${rp(estRev)}</div>
+      </section>
     </div>`;
-    const upd = () => {
-      const hpp = +document.getElementById("prHpp").value;
-      const mar = +document.getElementById("prMar").value;
-      const comp = +document.getElementById("prComp").value;
-      const rec = hpp / (1 - mar / 100);
-      const diff = comp > 0 ? ((rec - comp) / comp) * 100 : 0;
-      document.getElementById("prHppV").textContent = rp(hpp);
-      document.getElementById("prMarV").textContent = mar + "%";
-      document.getElementById("prCompV").textContent = rp(comp);
-      document.getElementById("prRec").textContent = rp(rec);
-      document.getElementById("prProf").textContent = rp(rec - hpp);
-      document.getElementById("prPos").textContent = (diff >= 0 ? "+" : "") + diff.toFixed(1) + "%";
-    };
-    ["prHpp", "prMar", "prComp"].forEach((id) => document.getElementById(id).addEventListener("input", upd));
-    upd();
+
+    const readDomRows = () => [...el.querySelectorAll("#productRows .mp-row-prod")].map((row, i) => ({
+      id: row.dataset.prodId || "p" + (Date.now() + i),
+      name: row.querySelector(".product-name")?.value.trim() || `Produk ${i + 1}`,
+      price: Math.max(0, Number(row.querySelector(".product-price")?.value) || 0),
+      hpp: Math.max(0, Number(row.querySelector(".product-hpp")?.value) || 0),
+      units: Math.max(0, Number(row.querySelector(".product-units")?.value) || 0),
+      sold: Math.max(0, Number(row.dataset.sold ?? row.querySelector(".product-units")?.value) || 0),
+      lastMonth: Math.max(0, Number(row.dataset.lastMonth ?? row.dataset.sold ?? 0) || 0)
+    }));
+
+    el.querySelector("#btnAddProduct")?.addEventListener("click", () => {
+      const current = readDomRows();
+      current.push({
+        id: "p" + Date.now(),
+        name: `Produk ${current.length + 1}`,
+        price: 25000,
+        hpp: 9000,
+        units: 100,
+        sold: 100,
+        lastMonth: 100
+      });
+      syncCatalog(current);
+      renderHarga();
+      updateNaraTips();
+    });
+
+    el.querySelector("#productRows")?.addEventListener("click", (e) => {
+      const del = e.target.closest(".remove-product");
+      if (!del) return;
+      const current = readDomRows();
+      if (current.length <= 1) return;
+      const rowEl = del.closest(".mp-row-prod");
+      const id = rowEl?.dataset.prodId;
+      syncCatalog(current.filter((p) => p.id !== id));
+      renderHarga();
+      updateNaraTips();
+    });
+
+    el.querySelector("#btnSaveProducts")?.addEventListener("click", () => {
+      syncCatalog(readDomRows());
+      updateNaraTips();
+      renderHarga();
+    });
   }
 
   /* ================= 4. PUSAT STRATEGI AI (DYNAMIC DARI DATA USER) ================= */
   function buildDecisions() {
     const { items, margin, revGrowth } = getTotals();
-    const inv = load(K_INV, DEFAULT_INV);
+    const inv = loadArr(K_INV, DEFAULT_INV);
     const crit = inv.filter((i) => i.usagePerDay > 0 && (i.stock / i.usagePerDay) <= 4);
-    const lowestMargin = [...items].sort((a, b) => ((a.price - a.hpp) / a.price) - ((b.price - b.hpp) / b.price))[0];
+    const lowestMargin = [...items].sort((a, b) => {
+      const ma = a.price > 0 ? (a.price - a.hpp) / a.price : 0;
+      const mb = b.price > 0 ? (b.price - b.hpp) / b.price : 0;
+      return ma - mb;
+    })[0];
     const saved = {};
     try { (JSON.parse(localStorage.getItem(K_DEC)) || []).forEach((d) => { saved[d.id] = d.status; }); } catch {}
 
-    const list = [
+    return [
       {
         id: "d-market",
         agent: "Market Analyst",
@@ -331,14 +437,13 @@
         id: "d-price",
         agent: "Pricing Strategist",
         title: lowestMargin ? `Evaluasi harga/HPP ${lowestMargin.name}` : "Optimalkan margin kotor",
-        evidence: lowestMargin
+        evidence: lowestMargin && lowestMargin.price > 0
           ? `Margin saat ini ${(((lowestMargin.price - lowestMargin.hpp) / lowestMargin.price) * 100).toFixed(1)}% (rata-rata usaha Anda ${margin.toFixed(1)}%).`
           : `Margin kotor keseluruhan berada di ${margin.toFixed(1)}%.`,
         impact: "+3–5% margin bersih",
         status: saved["d-price"] || "pending"
       }
     ];
-    return list;
   }
 
   function renderStrategi() {
@@ -435,6 +540,12 @@
     fab.addEventListener("click", () => { drw.hidden = !drw.hidden; if (!drw.hidden) updateNaraTips(); });
     if (cls) cls.addEventListener("click", () => { drw.hidden = true; });
   }
+
+  window.addEventListener("mp:products-updated", () => {
+    updateNaraTips();
+    if (document.getElementById("v-performa")?.classList.contains("on")) renderPerforma();
+    if (document.getElementById("v-strategi")?.classList.contains("on")) renderStrategi();
+  });
 
   window.Nalara = {
     onRoute(r) {
