@@ -1,128 +1,209 @@
-(function () {
-  const hasGoogle = () => !!(window.google && window.google.maps);
+/* MPMapAdapter: wrapper peta Google Maps JS API dengan fallback Leaflet. */
+(() => {
+  "use strict";
 
-  function createGoogleAdapter(el, opts) {
-    const map = new google.maps.Map(el, {
-      center: { lat: opts.lat, lng: opts.lon },
+  const DEFAULT_TILES =
+    "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}";
+  const instances = new Map();
+
+  function hasGoogleMaps() {
+    return Boolean(
+      window.google &&
+        window.google.maps &&
+        typeof window.google.maps.Map === "function"
+    );
+  }
+
+  function createGoogleAdapter(container, opts) {
+    const gmaps = window.google.maps;
+    const center = { lat: opts.lat, lng: opts.lon };
+
+    const map = new gmaps.Map(container, {
+      center,
       zoom: opts.zoom || 14,
-      mapTypeControl: false,
+      mapTypeId: gmaps.MapTypeId.ROADMAP,
       streetViewControl: false,
-      fullscreenControl: true
+      fullscreenControl: true,
+      mapTypeControl: false
     });
 
-    const circle = new google.maps.Circle({
+    const circle = new gmaps.Circle({
       map,
-      center: { lat: opts.lat, lng: opts.lon },
+      center,
       radius: opts.radius || 1000,
       strokeColor: "#635BFF",
       strokeOpacity: 0.9,
       strokeWeight: 2,
       fillColor: "#635BFF",
-      fillOpacity: 0.08
+      fillOpacity: 0.08,
+      clickable: false
     });
 
-    const infoWindow = new google.maps.InfoWindow();
+    const infoWindow = new gmaps.InfoWindow();
     let markers = [];
 
-    if (typeof opts.onMapClick === "function") {
-      map.addListener("click", (e) => {
-        if (!e.latLng) return;
-        opts.onMapClick(e.latLng.lat(), e.latLng.lng());
+    function clearMarkers() {
+      markers.forEach((m) => m.setMap(null));
+      markers = [];
+      infoWindow.close();
+    }
+
+    function setMarkers(items = []) {
+      clearMarkers();
+      markers = items.map((item) => {
+        const marker = new gmaps.Marker({
+          map,
+          position: { lat: item.lat, lng: item.lon },
+          title: item.title || "",
+          icon: {
+            path: gmaps.SymbolPath.CIRCLE,
+            scale: 7,
+            fillColor: item.color || "#F79009",
+            fillOpacity: 1,
+            strokeColor: "#FFFFFF",
+            strokeWeight: 2
+          }
+        });
+
+        marker.addListener("click", () => {
+          if (item.popupHtml) {
+            infoWindow.setContent(item.popupHtml);
+            infoWindow.open({ anchor: marker, map });
+          }
+          if (typeof item.onClick === "function") {
+            item.onClick(item);
+          }
+        });
+
+        return marker;
       });
     }
 
+    map.addListener("click", (e) => {
+      infoWindow.close();
+      if (typeof opts.onClose === "function") {
+        opts.onClose();
+      }
+      if (typeof opts.onMapClick === "function" && e.latLng) {
+        opts.onMapClick(e.latLng.lat(), e.latLng.lng());
+      }
+    });
+
+    infoWindow.addListener("closeclick", () => {
+      if (typeof opts.onClose === "function") {
+        opts.onClose();
+      }
+    });
+
     return {
-      kind: "google",
-      raw: map,
+      provider: "google",
       setView(lat, lon, zoom) {
-        map.setCenter({ lat, lng: lon });
-        if (typeof zoom === "number") map.setZoom(zoom);
-        circle.setCenter({ lat, lng: lon });
+        if (typeof lat !== "number" || typeof lon !== "number") return;
+        const pos = { lat, lng: lon };
+        map.panTo(pos);
+        circle.setCenter(pos);
+        if (typeof zoom === "number") {
+          map.setZoom(zoom);
+        }
       },
-      setRadius(radius) {
-        circle.setRadius(radius);
+      setRadius(radiusMeters) {
+        if (typeof radiusMeters !== "number" || Number.isNaN(radiusMeters)) return;
+        circle.setRadius(radiusMeters);
       },
-      clearMarkers() {
-        markers.forEach((m) => m.setMap(null));
-        markers = [];
-      },
-      setMarkers(items) {
-        this.clearMarkers();
-        markers = (items || []).map((item) => {
-          const marker = new google.maps.Marker({
-            map,
-            position: { lat: item.lat, lng: item.lon },
-            title: item.title || "",
-            icon: {
-              path: google.maps.SymbolPath.CIRCLE,
-              scale: 7,
-              fillColor: item.color || "#F79009",
-              fillOpacity: 1,
-              strokeColor: "#ffffff",
-              strokeWeight: 2
-            }
-          });
-          marker.addListener("click", () => {
-            if (item.popupHtml) {
-              infoWindow.setContent(item.popupHtml);
-              infoWindow.open({ anchor: marker, map });
-            }
-            if (typeof item.onClick === "function") item.onClick(item);
-          });
-          return marker;
-        });
+      setMarkers,
+      clearMarkers,
+      closeInfoWindow() {
+        infoWindow.close();
       },
       invalidateSize() {
-        google.maps.event.trigger(map, "resize");
+        const c = circle.getCenter();
+        gmaps.event.trigger(map, "resize");
+        if (c) map.setCenter(c);
       }
     };
   }
 
-  function createLeafletAdapter(el, opts) {
-    const map = L.map(el).setView([opts.lat, opts.lon], opts.zoom || 14);
-    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
+  function createLeafletAdapter(container, opts) {
+    if (!window.L) return null;
+
+    const map = window.L.map(container, {
+      scrollWheelZoom: opts.scrollWheelZoom ?? false
+    }).setView([opts.lat, opts.lon], opts.zoom || 14);
+
+    window.L.tileLayer(opts.tileUrl || DEFAULT_TILES, {
       maxZoom: 19,
       attribution: "Tiles &copy; Esri"
     }).addTo(map);
 
-    const layer = L.layerGroup().addTo(map);
-    const circle = L.circle([opts.lat, opts.lon], {
+    const circle = window.L.circle([opts.lat, opts.lon], {
       radius: opts.radius || 1000,
       color: "#635BFF",
       fillColor: "#635BFF",
-      fillOpacity: 0.08
+      fillOpacity: 0.08,
+      weight: 2,
+      dashArray: "6 5"
     }).addTo(map);
 
-    if (typeof opts.onMapClick === "function") {
-      map.on("click", (e) => opts.onMapClick(e.latlng.lat, e.latlng.lng));
+    const layerGroup = window.L.layerGroup().addTo(map);
+
+    function clearMarkers() {
+      layerGroup.clearLayers();
+      map.closePopup();
     }
 
+    function setMarkers(items = []) {
+      clearMarkers();
+      items.forEach((item) => {
+        const marker = window.L.circleMarker([item.lat, item.lon], {
+          radius: 7,
+          color: "#FFFFFF",
+          weight: 2,
+          fillColor: item.color || "#F79009",
+          fillOpacity: 1
+        });
+
+        if (item.popupHtml) {
+          marker.bindPopup(item.popupHtml);
+        }
+        if (typeof item.onClick === "function") {
+          marker.on("click", () => item.onClick(item));
+        }
+        marker.addTo(layerGroup);
+      });
+    }
+
+    map.on("click", (e) => {
+      map.closePopup();
+      if (typeof opts.onClose === "function") {
+        opts.onClose();
+      }
+      if (typeof opts.onMapClick === "function" && e.latlng) {
+        opts.onMapClick(e.latlng.lat, e.latlng.lng);
+      }
+    });
+
+    map.on("popupclose", () => {
+      if (typeof opts.onClose === "function") {
+        opts.onClose();
+      }
+    });
+
     return {
-      kind: "leaflet",
-      raw: map,
+      provider: "leaflet",
       setView(lat, lon, zoom) {
-        map.setView([lat, lon], typeof zoom === "number" ? zoom : map.getZoom());
+        if (typeof lat !== "number" || typeof lon !== "number") return;
+        const targetZoom = typeof zoom === "number" ? zoom : map.getZoom();
+        map.setView([lat, lon], targetZoom);
         circle.setLatLng([lat, lon]);
       },
-      setRadius(radius) {
-        circle.setRadius(radius);
+      setRadius(radiusMeters) {
+        if (typeof radiusMeters !== "number" || Number.isNaN(radiusMeters)) return;
+        circle.setRadius(radiusMeters);
       },
-      clearMarkers() {
-        layer.clearLayers();
-      },
-      setMarkers(items) {
-        this.clearMarkers();
-        (items || []).forEach((item) => {
-          const m = L.circleMarker([item.lat, item.lon], {
-            radius: 7,
-            color: "#fff",
-            weight: 2,
-            fillColor: item.color || "#F79009",
-            fillOpacity: 1
-          }).addTo(layer);
-          if (item.popupHtml) m.bindPopup(item.popupHtml);
-          if (typeof item.onClick === "function") m.on("click", () => item.onClick(item));
-        });
+      setMarkers,
+      clearMarkers,
+      closeInfoWindow() {
+        map.closePopup();
       },
       invalidateSize() {
         map.invalidateSize();
@@ -131,10 +212,41 @@
   }
 
   window.MPMapAdapter = {
-    create(elementId, opts = {}) {
-      const el = document.getElementById(elementId);
+    create(containerId, options = {}) {
+      const el =
+        typeof containerId === "string"
+          ? document.getElementById(containerId)
+          : containerId;
       if (!el) return null;
-      return hasGoogle() ? createGoogleAdapter(el, opts) : createLeafletAdapter(el, opts);
+
+      const key = el.id || el;
+      if (instances.has(key)) {
+        return instances.get(key);
+      }
+
+      const opts = {
+        lat: typeof options.lat === "number" ? options.lat : -8.6535,
+        lon: typeof options.lon === "number" ? options.lon : 115.2494,
+        zoom: options.zoom || 14,
+        radius: options.radius || 1000,
+        scrollWheelZoom: options.scrollWheelZoom,
+        tileUrl: options.tileUrl,
+        onClose: options.onClose,
+        onMapClick: options.onMapClick
+      };
+
+      const adapter = hasGoogleMaps()
+        ? createGoogleAdapter(el, opts)
+        : createLeafletAdapter(el, opts);
+
+      if (adapter) {
+        instances.set(key, adapter);
+      }
+      return adapter;
+    },
+
+    get(containerId) {
+      return instances.get(containerId) || null;
     }
   };
 })();
