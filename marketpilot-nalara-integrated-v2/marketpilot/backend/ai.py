@@ -33,6 +33,8 @@ async def ask(req: Req, system: str, as_json=False):
         {"role": "system", "content": f"{RULES}\n{system}\nDATA TOKO: {data}"},
         *[m.model_dump() for m in req.riwayat],
         {"role": "user", "content": req.pesan}]}
+    if "gpt-oss" in MODEL:
+        body["reasoning_effort"] = "medium" if as_json else "low"
     if as_json:
         body["response_format"] = {"type": "json_object"}
     try:
