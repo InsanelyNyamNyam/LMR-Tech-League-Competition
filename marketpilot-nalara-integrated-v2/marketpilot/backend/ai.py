@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 
 router = APIRouter(prefix="/api/ai")
 BASE = os.getenv("AI_BASE_URL", "https://api.groq.com/openai/v1")
-MODEL = os.getenv("AI_MODEL", "openai/gpt-oss-120b")
+MODEL = os.getenv("AI_MODEL", "openai/gpt-oss-20b")
 
 RULES = ("Kamu Nara, asisten usaha UMKM. Jawab dalam Bahasa Indonesia yang sederhana. "
   "Hanya bahas usaha ini: penjualan, promosi, produk, harga, stok, operasional, keuangan, pelanggan, kompetitor. "
