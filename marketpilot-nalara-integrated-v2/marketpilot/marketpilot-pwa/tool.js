@@ -25,19 +25,16 @@ const state = {
   regDomain: null
 };
 
-const map = L.map("map").setView([state.lat, state.lon], 14);
+// Menggunakan MPMapAdapter (Google Maps JS API jika tersedia, fallback ke Leaflet)
+const map = window.MPMapAdapter
+  ? window.MPMapAdapter.create("map", {
+      lat: state.lat,
+      lon: state.lon,
+      zoom: 14,
+      radius: state.radius
+    })
+  : null;
 window.marketPilotMap = map;
-L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
-  maxZoom: 19,
-  attribution: "Tiles &copy; Esri"
-}).addTo(map);
-const markers = L.layerGroup().addTo(map);
-const circle = L.circle([state.lat, state.lon], {
-  radius: state.radius,
-  color: "#635BFF",
-  fillColor: "#635BFF",
-  fillOpacity: 0.08
-}).addTo(map);
 
 const showError = (m) => { const el = $("errorBanner"); if (!el) return; el.style.display = "block"; el.textContent = m; };
 const clearError = () => { const el = $("errorBanner"); if (!el) return; el.style.display = "none"; el.textContent = ""; };
@@ -66,53 +63,62 @@ function gmaps(p) {
 
 function selectCompetitor(p) {
   const { smart, pin } = gmaps(p);
-  $("selectedPlaceBox").style.display = "flex";
-  $("selPlaceName").textContent = p.name;
-  $("selPlaceMeta").textContent = `OSM ${p.osmType} #${p.osmId} · ${p.lat.toFixed(6)}, ${p.lon.toFixed(6)}`;
-  $("selPlaceAddress").textContent = p.address ? `Alamat: ${p.address}` : `Area: ${state.areaHint}`;
-  $("selPlaceGmapsSmart").href = smart;
-  $("selPlaceGmapsPin").href = pin;
-  map.setView([p.lat, p.lon], Math.max(map.getZoom(), 16));
+  if ($("selectedPlaceBox")) $("selectedPlaceBox").style.display = "flex";
+  if ($("selPlaceName")) $("selPlaceName").textContent = p.name;
+  if ($("selPlaceMeta")) $("selPlaceMeta").textContent = `OSM ${p.osmType} #${p.osmId} · ${p.lat.toFixed(6)}, ${p.lon.toFixed(6)}`;
+  if ($("selPlaceAddress")) $("selPlaceAddress").textContent = p.address ? `Alamat: ${p.address}` : `Area: ${state.areaHint}`;
+  if ($("selPlaceGmapsSmart")) $("selPlaceGmapsSmart").href = smart;
+  if ($("selPlaceGmapsPin")) $("selPlaceGmapsPin").href = pin;
+  map?.setView(p.lat, p.lon, 16);
   drawRadar();
 }
 
 function renderCompetitors(places) {
   state.competitors = places;
-  markers.clearLayers();
-  $("competitorList").innerHTML = "";
-  $("listCount").textContent = places.length;
-  $("kpiCompetitors").textContent = places.length;
+  if ($("competitorList")) $("competitorList").innerHTML = "";
+  if ($("listCount")) $("listCount").textContent = places.length;
+  if ($("kpiCompetitors")) $("kpiCompetitors").textContent = places.length;
   updateMarketKpis();
-  circle.setLatLng([state.lat, state.lon]).setRadius(state.radius);
+
+  map?.setView(state.lat, state.lon);
+  map?.setRadius(state.radius);
 
   if (!places.length) {
-    $("competitorList").innerHTML = '<div class="empty">Tidak ada kompetitor ditemukan dalam radius ini.</div>';
+    map?.clearMarkers();
+    if ($("competitorList")) {
+      $("competitorList").innerHTML = '<div class="empty">Tidak ada kompetitor ditemukan dalam radius ini.</div>';
+    }
     drawRadar();
     return;
   }
 
-  places.forEach((p) => {
-    const { smart, pin } = gmaps(p), name = esc(p.name);
-    const m = L.circleMarker([p.lat, p.lon], {
-      radius: 7,
-      color: "#fff",
-      weight: 2,
-      fillColor: "#F79009",
-      fillOpacity: 1
-    }).addTo(markers);
-    m.bindPopup(`<div style="min-width:180px"><b>${name}</b><br><span style="font-size:.76rem;color:#5b6a64">${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}</span>
-      <div style="margin-top:8px;display:grid;gap:5px">
-      <a href="${smart}" target="_blank" rel="noopener noreferrer" style="background:#4F46E5;text-decoration:none;padding:5px 8px;border-radius:6px;font-size:.78rem;font-weight:600;text-align:center">Buka di Google Maps ↗</a>
-      <a href="${pin}" target="_blank" rel="noopener noreferrer" style="background:#5b6a64;text-decoration:none;padding:4px 8px;border-radius:6px;font-size:.75rem;text-align:center">Pin koordinat ↗</a></div></div>`);
-    m.on("click", () => selectCompetitor(p));
+  map?.setMarkers(
+    places.map((p) => {
+      const { smart, pin } = gmaps(p), name = esc(p.name);
+      return {
+        lat: p.lat,
+        lon: p.lon,
+        title: p.name,
+        color: "#F79009",
+        popupHtml: `<div style="min-width:180px"><b>${name}</b><br><span style="font-size:.76rem;color:#5b6a64">${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}</span>
+          <div style="margin-top:8px;display:grid;gap:5px">
+          <a href="${smart}" target="_blank" rel="noopener noreferrer" style="background:#4F46E5;color:#fff;text-decoration:none;padding:5px 8px;border-radius:6px;font-size:.78rem;font-weight:600;text-align:center">Buka di Google Maps ↗</a>
+          <a href="${pin}" target="_blank" rel="noopener noreferrer" style="background:#5b6a64;color:#fff;text-decoration:none;padding:4px 8px;border-radius:6px;font-size:.75rem;text-align:center">Pin koordinat ↗</a></div></div>`,
+        onClick: () => selectCompetitor(p)
+      };
+    })
+  );
 
+  places.forEach((p) => {
+    const { smart } = gmaps(p), name = esc(p.name);
     const row = document.createElement("div");
     row.className = "item";
     row.innerHTML = `<div><b>${name}</b><div class="muted">${esc(p.address || `${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}`)}</div></div>
       <a class="btn s" href="${smart}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">Maps ↗</a>`;
     row.addEventListener("click", () => selectCompetitor(p));
-    $("competitorList").appendChild(row);
+    $("competitorList")?.appendChild(row);
   });
+
   drawRadar();
 }
 
@@ -154,7 +160,7 @@ function setView(radar) {
   $("btnViewEsri")?.classList.toggle("on", !radar);
   if ($("map")) $("map").style.display = radar ? "none" : "block";
   if ($("radar")) $("radar").style.display = radar ? "block" : "none";
-  radar ? drawRadar() : map.invalidateSize();
+  radar ? drawRadar() : map?.invalidateSize();
 }
 if ($("btnViewEsri")) $("btnViewEsri").onclick = () => setView(false);
 if ($("btnViewRadar")) $("btnViewRadar").onclick = () => setView(true);
@@ -177,8 +183,7 @@ $("btnGeocode")?.addEventListener("click", async () => {
     state.locationLabel = d[0].display_name;
     const a = d[0].address || {};
     state.areaHint = [a.city || a.town || a.county || a.suburb || "", a.state || "", "Indonesia"].filter(Boolean).join(", ") || q;
-    map.setView([state.lat, state.lon], 15);
-    circle.setLatLng([state.lat, state.lon]);
+    map?.setView(state.lat, state.lon, 15);
     setStatus(`Titik ditemukan: ${state.locationLabel}`);
     drawRadar();
     state.demo = null;
@@ -260,7 +265,6 @@ async function queryOverpass(ql, ctrl) {
       } catch (err) {
         if (ctrl.signal.aborted) throw abortErr();
         last = tc.signal.aborted ? new Error("server tidak merespons dalam 60 detik") : err;
-        // Jika proxy /api/overpass tidak tersedia, langsung pindah ke server publik
         if (isProxy) break;
         const failedFast = Date.now() - t0 < FAST_FAIL_MS;
         if (!failedFast || i === MAX_TRY) break;
