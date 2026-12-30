@@ -114,7 +114,13 @@
     <button class="btn" id="o_geo" type="button">Pakai lokasiku sekarang</button>
     <div class="fe" id="o_locerr" role="alert"></div>
     <div class="row"><button class="btn" data-prev>Kembali</button><button class="btn p" data-next style="flex:1">Lanjut</button></div></div>
-    <div><div id="omap" role="application" aria-label="Peta untuk memilih lokasi usaha"></div><p class="muted">Klik peta untuk memindahkan pin. Koordinat ikut berubah.</p></div></div>
+    <div>
+      <div id="omap" role="application" aria-label="Peta untuk memilih lokasi usaha"></div>
+      <div class="row" style="justify-content:space-between;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap">
+        <p class="muted" style="margin:0">Klik peta untuk memindahkan pin. Koordinat ikut berubah.</p>
+        <button class="btn s" type="button" data-map-fallback>Pakai peta alternatif</button>
+      </div>
+    </div></div>
   <div class="obb one" data-s="3" hidden><div class="stack"><div><h1>Seperti apa usahamu?</h1><p class="muted">Dipakai untuk rekomendasi harga dan target pembeli.</p></div>
     <div class="g2"><div><label for="o_price">Kisaran harga jual per unit</label><select id="o_price"><option>Di bawah Rp15.000</option><option>Rp15.000 sampai Rp50.000</option><option>Rp50.000 sampai Rp150.000</option><option>Di atas Rp150.000</option></select></div>
     <div><label for="o_size">Skala usaha</label><select id="o_size"><option>Mikro</option><option>Kecil</option><option>Menengah</option></select></div></div>
@@ -180,9 +186,10 @@
   <section class="card">
     <div class="card-h"><span class="num">1</span><h2>Lokasi dan pemindaian kompetitor</h2></div>
     <label for="locationQuery">Nama wilayah atau jalan</label>
-    <div class="row">
-      <input id="locationQuery" value="Kesiman Kertalangu, Denpasar" placeholder="Contoh: Canggu, Badung" />
+    <div class="row" style="flex-wrap:wrap">
+      <input id="locationQuery" value="Kesiman Kertalangu, Denpasar" placeholder="Contoh: Canggu, Badung" style="flex:1;min-width:180px" />
       <button id="btnGeocode" class="btn" type="button">Cari titik</button>
+      <button id="btnGoStore" class="btn" type="button">Titik toko</button>
     </div>
     <div class="g2 mt">
       <div>
@@ -306,7 +313,10 @@
   <section class="card">
     <div class="mhead">
       <div><h2 style="font-size:1.05rem">Peta kompetitor</h2><div class="muted">Klik titik untuk membuka tempat di Google Maps</div></div>
-      <div class="seg"><button id="btnViewEsri" class="on" type="button">Peta</button><button id="btnViewRadar" type="button">Radar</button></div>
+      <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">
+        <button class="btn s" type="button" data-map-fallback>Pakai peta alternatif</button>
+        <div class="seg"><button id="btnViewEsri" class="on" type="button">Peta</button><button id="btnViewRadar" type="button">Radar</button></div>
+      </div>
     </div>
     <div id="map"></div>
     <canvas id="radar" width="760" height="440"></canvas>
