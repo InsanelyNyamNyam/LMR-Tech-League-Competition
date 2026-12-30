@@ -1,4 +1,4 @@
-const V = "marketpilot-v9-nalara";
+const V = "marketpilot-v10-nalara";
 const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./demography.js", "./app.css", "./tool.js", "./app.js", "./nalara.css", "./nalara.js", "./icons/icon-192.png", "./icons/icon-512.png"];
 const CDN = ["unpkg.com", "fonts.googleapis.com", "fonts.gstatic.com"];
 
