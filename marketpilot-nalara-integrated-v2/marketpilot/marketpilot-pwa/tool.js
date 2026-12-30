@@ -25,13 +25,28 @@ const state = {
   regDomain: null
 };
 
+const getRadiusMeters = () => {
+  const km = parseFloat($("radiusInput")?.value);
+  if (Number.isNaN(km) || km <= 0) return 1000;
+  return Math.min(5000, Math.max(100, Math.round(km * 1000)));
+};
+const fmtRadius = (m) => {
+  const n = Number(m) || 1000;
+  return n >= 1000 ? `${(n / 1000).toFixed(n % 1000 === 0 ? 0 : 1)} km` : `${n} m`;
+};
+
+const hideSelectedBox = () => {
+  if ($("selectedPlaceBox")) $("selectedPlaceBox").style.display = "none";
+};
+
 // Menggunakan MPMapAdapter (Google Maps JS API jika tersedia, fallback ke Leaflet)
 const map = window.MPMapAdapter
   ? window.MPMapAdapter.create("map", {
       lat: state.lat,
       lon: state.lon,
       zoom: 14,
-      radius: state.radius
+      radius: state.radius,
+      onClose: hideSelectedBox
     })
   : null;
 window.marketPilotMap = map;
@@ -73,6 +88,15 @@ function selectCompetitor(p) {
   drawRadar();
 }
 
+// Klik di luar kotak detail menutup kotak & InfoWindow
+document.addEventListener("click", (e) => {
+  const box = $("selectedPlaceBox");
+  if (!box || box.style.display === "none") return;
+  if (e.target.closest("#selectedPlaceBox, #competitorList, .gm-style-iw, .leaflet-popup")) return;
+  hideSelectedBox();
+  map?.closeInfoWindow?.();
+});
+
 function renderCompetitors(places) {
   state.competitors = places;
   if ($("competitorList")) $("competitorList").innerHTML = "";
@@ -85,6 +109,7 @@ function renderCompetitors(places) {
 
   if (!places.length) {
     map?.clearMarkers();
+    hideSelectedBox();
     if ($("competitorList")) {
       $("competitorList").innerHTML = '<div class="empty">Tidak ada kompetitor ditemukan dalam radius ini.</div>';
     }
@@ -184,6 +209,7 @@ $("btnGeocode")?.addEventListener("click", async () => {
     const a = d[0].address || {};
     state.areaHint = [a.city || a.town || a.county || a.suburb || "", a.state || "", "Indonesia"].filter(Boolean).join(", ") || q;
     map?.setView(state.lat, state.lon, 15);
+    map?.setRadius(state.radius);
     setStatus(`Titik ditemukan: ${state.locationLabel}`);
     drawRadar();
     state.demo = null;
@@ -206,17 +232,23 @@ const stageText = (s) => s < 4
 
 function openScan(catLabel) {
   if (!overlay) return;
-  $("scanRadius").textContent = state.radius + " m";
-  $("scanCat").textContent = catLabel;
-  $("scanTime").textContent = "0 dtk";
-  $("scanStage").textContent = stageText(0);
-  $("scanTry").textContent = "";
+  if ($("scanRadius")) $("scanRadius").textContent = fmtRadius(state.radius);
+  if ($("scanCat")) $("scanCat").textContent = catLabel;
+  if ($("scanTime")) $("scanTime").textContent = "0 dtk";
+  if ($("scanStage")) $("scanStage").textContent = stageText(0);
+  if ($("scanTry")) $("scanTry").textContent = "";
   overlay.classList.add("on");
   $("btnCancelScan")?.focus();
 }
 const closeScan = () => overlay?.classList.remove("on");
 if ($("btnCancelScan")) $("btnCancelScan").onclick = () => state.activeController && state.activeController.abort();
-document.addEventListener("keydown", (e) => { if (e.key === "Escape" && state.activeController) state.activeController.abort(); });
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    if (state.activeController) state.activeController.abort();
+    hideSelectedBox();
+    map?.closeInfoWindow?.();
+  }
+});
 
 const REQUEST_TIMEOUT = 60000;
 const FAST_FAIL_MS = 8000;
@@ -288,7 +320,8 @@ async function queryOverpass(ql, ctrl) {
 $("btnScanOverpass")?.addEventListener("click", async () => {
   clearError();
   if (!navigator.onLine) return showError("Tidak ada koneksi internet. Sambungkan dulu, lalu pindai lagi.");
-  state.radius = parseInt($("radiusInput").value, 10) || 1000;
+  state.radius = getRadiusMeters();
+  map?.setRadius(state.radius);
   const tag = $("categorySelect").value;
   if (Number.isNaN(state.lat) || Number.isNaN(state.lon)) return showError("Koordinat belum valid. Klik “Cari titik” terlebih dahulu.");
   syncRegion();
@@ -397,7 +430,7 @@ async function loadProvinceList() {
       regionIndex.prov.set(p.name.toLowerCase(), { id: p.domain_id });
       dl.appendChild(new Option(p.name));
     });
-  } catch (e) { /* tanpa backend/key BPS: isian manual tetap bisa diketik bebas */ }
+  } catch (e) {}
 }
 
 async function loadRegencyList(provId) {
@@ -437,7 +470,7 @@ async function reverseRegion(lat = state.lat, lon = state.lon) {
     const j = await fetchJsonSafe(`${API_BASE}/api/geo/region?lat=${lat}&lon=${lon}`, { headers: { Accept: "application/json" } });
     if (j && j.status === "ok") return { province: j.province || "", regency: j.regency, kind: j.kind || "", domain_id: j.domain_id || null };
     if (j && j.status === "not_found") return { notFound: j.message || true };
-  } catch (e) { /* fallback ke Nominatim */ }
+  } catch (e) {}
   return reverseRegionDirect(lat, lon);
 }
 
@@ -623,6 +656,8 @@ $("ageTarget")?.addEventListener("change", () => {
   if (state.score !== null) window.MPOpportunity?.calcOpportunity?.();
 }));
 $("radiusInput")?.addEventListener("input", () => {
+  state.radius = getRadiusMeters();
+  map?.setRadius(state.radius);
   clearTimeout(regionTimer);
   regionTimer = setTimeout(syncRegion, 400);
 });
