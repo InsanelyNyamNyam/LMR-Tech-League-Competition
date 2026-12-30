@@ -1,12 +1,17 @@
-/* MPMapAdapter: wrapper peta Google Maps JS API dengan fallback Leaflet. */
+/* MPMapAdapter: wrapper peta Google Maps JS API dengan fallback otomatis ke Leaflet (Esri World Street Map). */
 (() => {
   "use strict";
 
   const DEFAULT_TILES =
     "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}";
+  const FALLBACK_OSM_TILES =
+    "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";
+
   const instances = new Map();
+  let googleFailed = false;
 
   function hasGoogleMaps() {
+    if (googleFailed) return false;
     return Boolean(
       window.google &&
         window.google.maps &&
@@ -14,7 +19,7 @@
     );
   }
 
-  function createGoogleAdapter(container, opts) {
+  function buildGoogleAdapter(container, opts) {
     const gmaps = window.google.maps;
     const center = { lat: opts.lat, lng: opts.lon };
 
@@ -41,15 +46,19 @@
 
     const infoWindow = new gmaps.InfoWindow();
     let markers = [];
+    let markerClickLock = false;
+    let lastMarkers = [];
 
     function clearMarkers() {
       markers.forEach((m) => m.setMap(null));
       markers = [];
+      lastMarkers = [];
       infoWindow.close();
     }
 
     function setMarkers(items = []) {
       clearMarkers();
+      lastMarkers = items;
       markers = items.map((item) => {
         const marker = new gmaps.Marker({
           map,
@@ -66,6 +75,9 @@
         });
 
         marker.addListener("click", () => {
+          markerClickLock = true;
+          setTimeout(() => { markerClickLock = false; }, 160);
+
           if (item.popupHtml) {
             infoWindow.setContent(item.popupHtml);
             infoWindow.open({ anchor: marker, map });
@@ -80,6 +92,7 @@
     }
 
     map.addListener("click", (e) => {
+      if (markerClickLock) return;
       infoWindow.close();
       if (typeof opts.onClose === "function") {
         opts.onClose();
@@ -112,6 +125,13 @@
       },
       setMarkers,
       clearMarkers,
+      getLastMarkers: () => lastMarkers,
+      getCenter: () => {
+        const c = circle.getCenter();
+        return c ? { lat: c.lat(), lon: c.lng() } : { lat: opts.lat, lon: opts.lon };
+      },
+      getRadius: () => circle.getRadius(),
+      getZoom: () => map.getZoom(),
       closeInfoWindow() {
         infoWindow.close();
       },
@@ -123,17 +143,27 @@
     };
   }
 
-  function createLeafletAdapter(container, opts) {
+  function buildLeafletAdapter(container, opts) {
     if (!window.L) return null;
 
     const map = window.L.map(container, {
       scrollWheelZoom: opts.scrollWheelZoom ?? false
     }).setView([opts.lat, opts.lon], opts.zoom || 14);
 
-    window.L.tileLayer(opts.tileUrl || DEFAULT_TILES, {
+    const tile = window.L.tileLayer(opts.tileUrl || DEFAULT_TILES, {
       maxZoom: 19,
       attribution: "Tiles &copy; Esri"
-    }).addTo(map);
+    });
+    tile.on("tileerror", () => {
+      if (!tile._mpFallbackDone) {
+        tile._mpFallbackDone = true;
+        window.L.tileLayer(FALLBACK_OSM_TILES, {
+          maxZoom: 19,
+          attribution: "&copy; OpenStreetMap"
+        }).addTo(map);
+      }
+    });
+    tile.addTo(map);
 
     const circle = window.L.circle([opts.lat, opts.lon], {
       radius: opts.radius || 1000,
@@ -145,14 +175,17 @@
     }).addTo(map);
 
     const layerGroup = window.L.layerGroup().addTo(map);
+    let lastMarkers = [];
 
     function clearMarkers() {
       layerGroup.clearLayers();
+      lastMarkers = [];
       map.closePopup();
     }
 
     function setMarkers(items = []) {
       clearMarkers();
+      lastMarkers = items;
       items.forEach((item) => {
         const marker = window.L.circleMarker([item.lat, item.lon], {
           radius: 7,
@@ -202,6 +235,13 @@
       },
       setMarkers,
       clearMarkers,
+      getLastMarkers: () => lastMarkers,
+      getCenter: () => {
+        const c = circle.getLatLng();
+        return c ? { lat: c.lat, lon: c.lng } : { lat: opts.lat, lon: opts.lon };
+      },
+      getRadius: () => circle.getRadius(),
+      getZoom: () => map.getZoom(),
       closeInfoWindow() {
         map.closePopup();
       },
@@ -210,6 +250,50 @@
       }
     };
   }
+
+  function createProxy(container, opts) {
+    let inner = hasGoogleMaps()
+      ? buildGoogleAdapter(container, opts)
+      : buildLeafletAdapter(container, opts);
+
+    const proxy = {
+      get provider() { return inner?.provider || "none"; },
+      setView(lat, lon, zoom) { inner?.setView(lat, lon, zoom); },
+      setRadius(r) { inner?.setRadius(r); },
+      setMarkers(items) { inner?.setMarkers(items); },
+      clearMarkers() { inner?.clearMarkers(); },
+      closeInfoWindow() { inner?.closeInfoWindow(); },
+      invalidateSize() { inner?.invalidateSize(); },
+      switchToLeaflet() {
+        if (!window.L) return;
+        if (inner?.provider === "leaflet") {
+          inner.invalidateSize();
+          return;
+        }
+        const c = inner?.getCenter?.() || { lat: opts.lat, lon: opts.lon };
+        const r = inner?.getRadius?.() ?? opts.radius;
+        const z = inner?.getZoom?.() ?? opts.zoom;
+        const prevMarkers = inner?.getLastMarkers?.() || [];
+        container.innerHTML = "";
+        inner = buildLeafletAdapter(container, { ...opts, lat: c.lat, lon: c.lon, radius: r, zoom: z });
+        if (prevMarkers.length) inner?.setMarkers(prevMarkers);
+        setTimeout(() => inner?.invalidateSize(), 60);
+      }
+    };
+    return proxy;
+  }
+
+  function fallbackAllToLeaflet() {
+    googleFailed = true;
+    instances.forEach((proxy) => proxy.switchToLeaflet?.());
+  }
+
+  // Dipanggil otomatis oleh Google Maps JS API jika key invalid / quota / auth error
+  const prevAuthFail = window.gm_authFailure;
+  window.gm_authFailure = () => {
+    if (typeof prevAuthFail === "function") prevAuthFail();
+    fallbackAllToLeaflet();
+  };
 
   window.MPMapAdapter = {
     create(containerId, options = {}) {
@@ -235,18 +319,15 @@
         onMapClick: options.onMapClick
       };
 
-      const adapter = hasGoogleMaps()
-        ? createGoogleAdapter(el, opts)
-        : createLeafletAdapter(el, opts);
-
-      if (adapter) {
-        instances.set(key, adapter);
-      }
-      return adapter;
+      const proxy = createProxy(el, opts);
+      instances.set(key, proxy);
+      return proxy;
     },
 
     get(containerId) {
       return instances.get(containerId) || null;
-    }
+    },
+
+    fallbackToLeaflet: fallbackAllToLeaflet
   };
 })();
