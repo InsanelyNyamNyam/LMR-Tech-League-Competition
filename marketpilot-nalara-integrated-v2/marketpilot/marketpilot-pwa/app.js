@@ -114,7 +114,7 @@ $("pwTog").onclick = () => { const p = $("a_pw"), show = p.type === "password"; 
 function logout() { S.x("user"); location.hash = "#/masuk"; route(); }
 const confirmLogout = () => ask("Keluar dari MarketPilot?", "Profil usaha dan laporan tetap tersimpan di perangkat ini.", "Keluar").then((ok) => ok && logout());
 $("mLogout").onclick = () => { closeMenus(); confirmLogout(); }; $("aLogout").onclick = confirmLogout;
-$("aReset").onclick = () => ask("Hapus semua data di perangkat ini?", "Profil usaha, laporan, dan pengaturan akan dihapus. Tindakan ini tidak bisa dibatalkan.", "Hapus data").then((ok) => { if (ok) { ["user", "biz", "reps", "photo", "nt"].forEach(S.x); toast("Data di perangkat ini sudah dihapus."); logout(); } });
+$("aReset").onclick = () => ask("Hapus semua data di perangkat ini?", "Profil usaha, laporan, dan pengaturan akan dihapus. Tindakan ini tidak bisa dibatalkan.", "Hapus data").then((ok) => { if (ok) { ["user", "biz", "reps", "photo", "nt", "form_peluang"].forEach(S.x); toast("Data di perangkat ini sudah dihapus."); logout(); } });
 
 const TYPES = ["Toko fisik", "Online", "Keduanya"];
 $("o_cat").innerHTML = $("categorySelect").innerHTML;
@@ -425,6 +425,98 @@ function route() {
   }
   window.scrollTo(0, 0);
 }
-addEventListener("hashchange", route);
+/* ---------- input "Peluang dan harga" tersimpan + peringatan belum disimpan ---------- */
+{
+  const KEY = "mp_form_peluang";
+  const FIELDS = ["capitalInput", "employeeSalaryInput", "variableExtraInput"];
+  const values = (sel) => [...document.querySelectorAll(sel)].map((el) => el.value);
+
+  // ---------- Analisis kompetitor: peluang dan harga ----------
+  const readPeluang = () => ({
+    fields: FIELDS.map((id) => $(id)?.value ?? ""),
+    costs: [...document.querySelectorAll("#fixedCostRows .mp-row-cost")].map((row) => [
+      row.querySelector(".fixed-cost-name")?.value ?? "",
+      row.querySelector(".fixed-cost-amount")?.value ?? "",
+    ]),
+  });
+
+  function writePeluang(data) {
+    const wrap = $("fixedCostRows");
+    if (!wrap || !Array.isArray(data?.fields) || !Array.isArray(data?.costs)) return;
+    FIELDS.forEach((id, i) => { if ($(id)) $(id).value = data.fields[i] ?? ""; });
+    wrap.querySelectorAll(".mp-row-cost").forEach((row) => row.remove());
+    data.costs.forEach(([name, amount]) => {
+      $("btnAddFixedCost")?.click();
+      const row = wrap.querySelector(".mp-row-cost:last-child");
+      if (!row) return;
+      row.querySelector(".fixed-cost-name").value = name;
+      row.querySelector(".fixed-cost-amount").value = amount;
+    });
+    $("employeeSalaryInput")?.dispatchEvent(new Event("input")); // perbarui total biaya tetap
+  }
+
+  // ---------- Status "sudah disimpan" per halaman ----------
+  const pages = {
+    analisis: { read: () => JSON.stringify(readPeluang()) },
+    harga: { view: "v-harga", read: () => JSON.stringify(values("#v-harga #productRows input")) },
+    inventaris: { view: "v-inventaris", read: () => JSON.stringify(values("#nlAddInvForm input")) },
+  };
+  const isDirty = (p) => p?.saved !== undefined && p.read() !== p.saved;
+
+  // Jalan setelah opportunity.js memasang tombol "tambah biaya".
+  function init() {
+    try { writePeluang(JSON.parse(localStorage.getItem(KEY))); } catch {}
+    Object.values(pages).forEach((p) => {
+      p.saved = p.read();
+      // Halaman yang digambar ulang berarti isinya sama dengan data tersimpan.
+      const el = p.view && $(p.view);
+      if (el) new MutationObserver(() => { p.saved = p.read(); }).observe(el, { childList: true });
+    });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+  else init();
+
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest("#btnCalcScore, #btnSaveRep")) return;
+    try {
+      localStorage.setItem(KEY, JSON.stringify(readPeluang()));
+      pages.analisis.saved = pages.analisis.read();
+    } catch {}
+  });
+
+  function discard(name) {
+    const p = pages[name];
+    if (p.view) $(p.view).innerHTML = ""; // digambar ulang saat dibuka lagi
+    else writePeluang(JSON.parse(p.saved));
+    p.saved = p.read();
+  }
+
+  // ---------- Pindah halaman di dalam aplikasi ----------
+  const pageOf = (url) => (url.split("#/")[1] || "").split("?")[0];
+  let asking = false;
+
+  // Semua pindah halaman lewat sini dulu sebelum route() dijalankan.
+  addEventListener("hashchange", (e) => {
+    const from = pageOf(e.oldURL), to = pageOf(e.newURL);
+    if (from === to || to === "masuk" || !isDirty(pages[from])) return route();
+    const target = new URL(e.newURL).hash;
+    history.replaceState(null, "", "#/" + from);
+    if (asking) return;
+    asking = true;
+    ask("Perubahan belum disimpan", "Kalau pindah halaman sekarang, perubahanmu akan hilang.", "Buang perubahan").then((ok) => {
+      asking = false;
+      if (!ok) return;
+      discard(from);
+      location.hash = target;
+    });
+  });
+
+  // ---------- Tutup tab / reload / keluar web ----------
+  addEventListener("beforeunload", (e) => {
+    if (!Object.values(pages).some(isDirty)) return;
+    e.preventDefault();
+    e.returnValue = "";
+  });
+}
 applyTheme(); route();
 })();
