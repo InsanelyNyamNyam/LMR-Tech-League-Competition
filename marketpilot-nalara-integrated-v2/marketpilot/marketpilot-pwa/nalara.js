@@ -18,8 +18,6 @@
     { id: "i4", name: "Cup 16oz + Lid", stock: 420, unit: "pcs", min: 300, usagePerDay: 45 }
   ];
 
-  const dirty = { inventaris: false, harga: false };
-
   const loadArr = (k, def) => {
     try {
       const v = JSON.parse(localStorage.getItem(k));
@@ -33,19 +31,6 @@
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
   }[c]));
-
-  function unsavedBanner(key, text, saveBtnId) {
-    if (!dirty[key]) return "";
-    return `<div class="nl-card" style="border-color:#dc2626;background:rgba(239,68,68,.08);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px" role="status">
-      <span style="color:#dc2626;font-weight:600;font-size:13.5px">${esc(text)}</span>
-      <button class="btn s p" type="button" data-trigger-save="${esc(saveBtnId)}">Simpan sekarang</button>
-    </div>`;
-  }
-
-  function setDirty(key, v) {
-    dirty[key] = Boolean(v);
-    if (window.MPStateGuard?.setDirty) window.MPStateGuard.setDirty(key, dirty[key]);
-  }
 
   function normalizeProducts(rawList, salesMap) {
     return rawList.map((p, idx) => {
@@ -276,10 +261,7 @@
           <h1>Manajemen Inventaris</h1>
           <p class="muted" style="margin:4px 0 0">Update stok fisik bahan baku Anda—sistem menghitung estimasi hari sebelum habis secara otomatis.</p>
         </div>
-        <button id="btnSaveInv" class="btn p" type="button">Simpan inventaris</button>
       </div>
-
-      ${unsavedBanner("inventaris", "Ada perubahan stok/bahan di Inventaris yang belum disimpan.", "btnSaveInv")}
 
       <div class="nl-card">
         <div class="nl-card-h"><h3>Tambah Bahan Baku</h3></div>
@@ -303,25 +285,6 @@
       </div>
     </div>`;
 
-    const commitInv = (list) => {
-      save(K_INV, list);
-      setDirty("inventaris", false);
-      renderInventaris();
-      updateNaraTips();
-    };
-
-    el.querySelector("#btnSaveInv")?.addEventListener("click", () => {
-      const current = loadArr(K_INV, DEFAULT_INV).map((item) => {
-        const inp = el.querySelector(`[data-stock="${item.id}"]`);
-        return inp ? { ...item, stock: Math.max(0, +inp.value || 0) } : item;
-      });
-      commitInv(current);
-    });
-
-    el.querySelector("[data-trigger-save="btnSaveInv"]")?.addEventListener("click", () => {
-      el.querySelector("#btnSaveInv")?.click();
-    });
-
     el.querySelector("#nlAddInvForm").addEventListener("submit", (e) => {
       e.preventDefault();
       const list = loadArr(K_INV, DEFAULT_INV);
@@ -334,19 +297,16 @@
         usagePerDay: +document.getElementById("niUse").value || 0.1
       });
       save(K_INV, list);
-      setDirty("inventaris", true);
       renderInventaris();
       updateNaraTips();
     });
 
     el.querySelectorAll("[data-stock]").forEach((inp) => {
-      inp.addEventListener("input", () => setDirty("inventaris", true));
       inp.addEventListener("change", () => {
         const list = loadArr(K_INV, DEFAULT_INV).map((i) =>
           i.id === inp.dataset.stock ? { ...i, stock: Math.max(0, +inp.value || 0) } : i
         );
         save(K_INV, list);
-        setDirty("inventaris", true);
         renderInventaris();
         updateNaraTips();
       });
@@ -355,7 +315,6 @@
     el.querySelectorAll("[data-del-inv]").forEach((btn) => {
       btn.addEventListener("click", () => {
         save(K_INV, loadArr(K_INV, DEFAULT_INV).filter((i) => i.id !== btn.dataset.delInv));
-        setDirty("inventaris", true);
         renderInventaris();
         updateNaraTips();
       });
@@ -393,8 +352,6 @@
         </div>
       </div>
 
-      ${unsavedBanner("harga", "Ada perubahan di List produk yang belum disimpan.", "btnSaveProducts")}
-
       <section class="pnl">
         <div id="productRows" style="display:grid;gap:8px">${rowsHtml}</div>
         <div class="muted mt" id="prodListSummary">${items.length} produk · target ${totalUnits.toLocaleString("id-ID")} unit/bln · omzet target ${rp(estRev)}</div>
@@ -411,10 +368,6 @@
       lastMonth: Math.max(0, Number(row.dataset.lastMonth ?? row.dataset.sold ?? 0) || 0)
     }));
 
-    el.querySelector("#productRows")?.addEventListener("input", () => {
-      setDirty("harga", true);
-    });
-
     el.querySelector("#btnAddProduct")?.addEventListener("click", () => {
       const current = readDomRows();
       current.push({
@@ -427,7 +380,6 @@
         lastMonth: 100
       });
       syncCatalog(current);
-      setDirty("harga", true);
       renderHarga();
       updateNaraTips();
     });
@@ -440,20 +392,15 @@
       const rowEl = del.closest(".mp-row-prod");
       const id = rowEl?.dataset.prodId;
       syncCatalog(current.filter((p) => p.id !== id));
-      setDirty("harga", true);
       renderHarga();
       updateNaraTips();
     });
 
-    const saveProducts = () => {
+    el.querySelector("#btnSaveProducts")?.addEventListener("click", () => {
       syncCatalog(readDomRows());
-      setDirty("harga", false);
       updateNaraTips();
       renderHarga();
-    };
-
-    el.querySelector("#btnSaveProducts")?.addEventListener("click", saveProducts);
-    el.querySelector("[data-trigger-save="btnSaveProducts"]")?.addEventListener("click", saveProducts);
+    });
   }
 
   /* ================= 4. PUSAT STRATEGI AI (DYNAMIC DARI DATA USER) ================= */
@@ -608,7 +555,6 @@
       if (r === "strategi") renderStrategi();
       updateNaraTips();
     },
-    setDirty,
     init: setupNara
   };
   document.addEventListener("DOMContentLoaded", setupNara);
