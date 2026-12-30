@@ -25,7 +25,7 @@ input[aria-invalid=true]{border-color:var(--hot)}
 .tag{display:inline-block;padding:2px 8px;border-radius:6px;font-size:.75rem;font-weight:600;background:var(--track);color:var(--tx)}
 .tag.e{background:#FEF0C7;color:#7A2E0E}.tag.r{background:var(--tint);color:var(--acc-t)}
 .tbl{width:100%;border-collapse:collapse}.tbl th{text-align:left;font-size:.78rem;color:var(--mute);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--line)}.tbl td{padding:10px;border-bottom:1px solid var(--line);vertical-align:middle}
-.tscroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.tscroll{overflow-x:auto}
 #hmap,#omap{height:320px;border-radius:8px;border:1px solid var(--line)}
 .ins{padding:14px 0;border-top:1px solid var(--line)}.ins p{margin:6px 0 0}
 
@@ -52,7 +52,7 @@ h1,h2,h3{font-family:var(--head);margin:0;letter-spacing:-.015em}
 .wrap>div:last-child .card{padding:0;margin:0}
 .card-h{min-height:28px;display:flex;align-items:center;margin-bottom:14px}
 .card-h h2{font-size:1.1rem;font-weight:700}
-.num{position:absolute;left:0;top:0;width:28px;height:28px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font:700 .85rem var(--head)}
+.card-h .num{position:absolute;left:0;top:0;width:28px;height:28px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font:700 .85rem var(--head)}
 label{display:block;font-size:.78rem;font-weight:600;color:var(--mute);margin-bottom:4px}
 input,select,textarea{width:100%;padding:9px 11px;border:1px solid var(--bd2);border-radius:6px;background:var(--card);color:var(--tx);font:inherit;font-size:.9rem}
 input:focus,select:focus,textarea:focus{border-color:var(--acc);outline:2px solid rgba(14,111,126,.2)}
@@ -199,5 +199,5 @@ pre{margin:12px 0 0;padding:12px;border-radius:6px;background:var(--ink);color:#
 .status,.agent{border:1px solid var(--line);border-radius:8px}
 .status.bad{border-color:var(--hot-bd)}
 .sel{border:1px solid var(--hot-bd);background:var(--hot-bg)}
-a.logo.tbl{display:none;color:var(--tx)}
-@media(max-width:900px){a.logo.tbl{display:inline-flex}}
+.tb .tbl{display:none;color:var(--tx)}
+@media(max-width:900px){.tb .tbl{display:inline-flex}}
