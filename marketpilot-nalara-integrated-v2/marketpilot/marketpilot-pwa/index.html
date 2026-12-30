@@ -278,19 +278,12 @@
     </div>
     <div class="mp-box">
       <div class="row" style="justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
-        <div><b>Daftar produk</b><div class="muted">Harga jual, HPP, dan target penjualan tiap produk.</div></div>
-        <button id="btnAddProduct" class="btn s" type="button">＋ Tambah produk</button>
-      </div>
-      <div id="productRows" class="mt" style="display:grid;gap:8px">
-        <div class="mp-row-prod">
-          <div><label>Nama produk</label><input class="product-name" value="Produk 1" /></div>
-          <div><label>Harga jual (Rp)</label><input class="product-price" type="number" min="0" value="25000" /></div>
-          <div><label>HPP/unit (Rp)</label><input class="product-hpp" type="number" min="0" value="9000" /></div>
-          <div><label>Target unit/bulan</label><input class="product-units" type="number" min="0" value="200" /></div>
-          <button class="btn d remove-product" type="button" aria-label="Hapus produk">×</button>
+        <div>
+          <b>Daftar produk aktif</b>
+          <div class="muted" id="analysisProdSummary">Mengambil dari halaman List produk…</div>
         </div>
+        <a class="btn s" href="#/harga">Kelola List produk →</a>
       </div>
-      <div class="muted mt">HPP dihitung per produk. Rata-rata harga dan HPP dihitung tertimbang berdasarkan target unit terjual.</div>
     </div>
     <button id="btnCalcScore" class="btn p mt" type="button" style="width:100%">Hitung skor peluang</button>
     <div class="kpis">
@@ -342,6 +335,7 @@
           <div class="two"><section class="pnl"><h2>Penduduk menurut kelompok umur</h2><div class="bars" id="wBars" role="list"></div><p class="muted" id="wSrc" style="margin:12px 0 0"></p></section>
           <section class="pnl"><h2>Artinya untuk usahamu</h2><div id="wIns"></div></section></div></div>
         <section class="pnl" id="wDirP" hidden><h2>Sebaran kompetitor menurut arah dari titik usahamu <span class="tag e">Estimasi</span></h2><div class="bars" id="wDir" role="list"></div><p class="muted" id="wDirT" style="margin:10px 0 0"></p></section>
+        <section class="pnl" id="wCompP" hidden><h2>Kompetitor di sekitar toko (cache)</h2><p class="muted" id="wCompSub" style="margin:2px 0 10px">Diambil dari cache pindai terakhir.</p><ul class="lst" id="wCompList"></ul></section>
       </div></section>
 
       <section class="view" id="v-laporan"><div class="page">
@@ -393,7 +387,7 @@
 </div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-<script src="https://maps.googleapis.com/maps/api/js?key=YOUR_API_HERE_BOI=weekly&loading=async" async></script>
+<script src="https://maps.googleapis.com/maps/api/js?key=YOUR_API_HERE&v=weekly&loading=async" async></script>
 <script src="maps-adapter.js"></script>
 <script src="demography.js"></script>
 <script src="tool.js"></script>
