@@ -114,7 +114,7 @@ $("pwTog").onclick = () => { const p = $("a_pw"), show = p.type === "password"; 
 function logout() { S.x("user"); location.hash = "#/masuk"; route(); }
 const confirmLogout = () => ask("Keluar dari MarketPilot?", "Profil usaha dan laporan tetap tersimpan di perangkat ini.", "Keluar").then((ok) => ok && logout());
 $("mLogout").onclick = () => { closeMenus(); confirmLogout(); }; $("aLogout").onclick = confirmLogout;
-$("aReset").onclick = () => ask("Hapus semua data di perangkat ini?", "Profil usaha, laporan, dan pengaturan akan dihapus. Tindakan ini tidak bisa dibatalkan.", "Hapus data").then((ok) => { if (ok) { ["user", "biz", "reps", "photo", "nt", "form_peluang"].forEach(S.x); toast("Data di perangkat ini sudah dihapus."); logout(); } });
+$("aReset").onclick = () => ask("Hapus semua data di perangkat ini?", "Profil usaha, laporan, dan pengaturan akan dihapus. Tindakan ini tidak bisa dibatalkan.", "Hapus data").then((ok) => { if (ok) { ["user", "biz", "reps", "photo", "nt", "form_peluang", "tour", "products", "ai_strategy"].forEach(S.x); ["nl_sales_v2", "nl_inv_v2", "nl_dec_v2"].forEach((k) => localStorage.removeItem(k)); toast("Data di perangkat ini sudah dihapus."); logout(); } });
 
 const TYPES = ["Toko fisik", "Online", "Keduanya"];
 $("o_cat").innerHTML = $("categorySelect").innerHTML;
