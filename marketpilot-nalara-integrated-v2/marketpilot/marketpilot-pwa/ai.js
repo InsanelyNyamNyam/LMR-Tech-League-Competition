@@ -10,6 +10,7 @@
     const sales = get("nl_sales_v2") || [], rep = (get("mp_reps") || [])[0];
     return {
       profil: get("mp_biz"),
+      strategi: get("mp_ai_strategy"),
       produk: (get("mp_products") || []).slice(0, 30).map((p) => {
         const s = sales.find((x) => x.id === p.id);
         return { nama: p.name, harga: p.price, hpp: p.hpp, target: p.units, terjual: s?.sold ?? null, bulanLalu: s?.lastMonth ?? null };
@@ -62,31 +63,73 @@
     }; });
   }
 
+  // satu riwayat (mp_chat) untuk tombol melayang dan halaman Nara
+  const GREET = "Hai! Aku **Nara**. Tanya aku apa saja soal tokomu di kolom bawah.";
+  let waiting = false;
+  const history = () => get("mp_chat") || [];
+  const push = (role, content) => {
+    try { localStorage.setItem("mp_chat", JSON.stringify([...history(), { role, content }].slice(-40))); } catch {}
+  };
+
+  function render() {
+    const msgs = [{ role: "assistant", content: GREET }, ...history()];
+    if (waiting) msgs.push({ role: "assistant", content: "Mengetik…" });
+    document.querySelectorAll(".ai-log").forEach((log) => {
+      log.replaceChildren(...msgs.map((m) => {
+        const d = document.createElement("div");
+        d.className = "nara-tip";
+        if (m.role === "user") { d.style.cssText = "margin-left:32px;white-space:pre-wrap"; d.textContent = m.content; }
+        else if (window.md) { d.classList.add("md"); d.innerHTML = window.md(m.content); }
+        else { d.style.whiteSpace = "pre-wrap"; d.textContent = m.content; }
+        return d;
+      }));
+      const last = log.lastElementChild;
+      log.scrollTop = last.offsetTop - log.firstElementChild.offsetTop;
+    });
+  }
+
+  async function send(text) {
+    const before = history().slice(-6).map((m) => ({ role: m.role, content: String(m.content).slice(0, 4000) }));
+    push("user", text); waiting = true; render();
+    let reply, ok = false;
+    try { reply = String((await call("chat", { pesan: text, toko: toko(), riwayat: before })).jawaban); ok = true; }
+    catch (e) { reply = e.message; }
+    push("assistant", reply); waiting = false; render();
+    return ok;
+  }
+
+  const FORM = `<form class="ai-form" style="display:flex;gap:6px;padding:10px"><input autocomplete="off" maxlength="500" required aria-label="Pesan untuk Nara" placeholder="Tanya soal tokomu…" style="flex:1;min-width:0"><button class="btn p">Kirim</button></form>`;
+
   function chat() {
-    const drawer = document.getElementById("naraDrawer");
-    drawer.insertAdjacentHTML("beforeend", `<div id="aiLog" class="nara-body" aria-live="polite"></div>
-      <form id="aiForm" style="display:flex;gap:6px;padding:10px"><input id="aiIn" autocomplete="off" maxlength="500" required aria-label="Pesan untuk Nara" placeholder="Tanya soal tokomu…" style="flex:1;min-width:0"><button class="btn p">Kirim</button></form>`);
-    const log = drawer.querySelector("#aiLog"), form = drawer.querySelector("#aiForm"), input = drawer.querySelector("#aiIn"), history = [];
-    const add = (text, me) => {
-      const d = document.createElement("div");
-      d.className = "nara-tip"; d.style.whiteSpace = "pre-wrap"; if (me) d.style.marginLeft = "32px";
-      d.textContent = text; log.appendChild(d); log.scrollTop = log.scrollHeight; return d;
-    };
-    let waiting = false;
-    form.onsubmit = async (e) => {
-      e.preventDefault();
-      const text = input.value.trim();
-      if (waiting || text.length < 3) return;
-      waiting = true; input.value = ""; add(text, true);
-      const out = add("Mengetik…");
-      try {
-        const d = await call("chat", { pesan: text, toko: toko(), riwayat: history.slice(-6) });
-        out.classList.add("md"); out.innerHTML = window.md(d.jawaban); log.scrollTop = out.offsetTop - log.offsetTop;
-        history.push({ role: "user", content: text }, { role: "assistant", content: String(d.jawaban).slice(0, 4000) });
-      } catch (err) { out.textContent = err.message; }
-      waiting = false;
-    };
+    const drawer = document.getElementById("naraDrawer"), page = document.getElementById("v-nara");
+    drawer.querySelectorAll(".nara-body").forEach((b) => b.remove());
+    drawer.insertAdjacentHTML("beforeend", `<div id="aiLog" class="nara-body ai-log" aria-live="polite"></div>
+      <a id="aiFull" href="#/nara" class="btn s" style="margin:0 10px;text-align:center">Buka halaman chat</a>${FORM}`);
+    drawer.querySelector("#aiFull").onclick = () => { drawer.hidden = true; };
+    if (page) page.innerHTML = `<div class="page ai-page"><h1>Nara AI</h1><div class="ai-log" aria-live="polite"></div>${FORM}</div>`;
+    document.querySelectorAll(".ai-form").forEach((form) => {
+      form.onsubmit = (e) => {
+        e.preventDefault();
+        const input = form.querySelector("input"), text = input.value.trim();
+        if (waiting || text.length < 3) return;
+        input.value = ""; send(text);
+      };
+    });
+    document.head.insertAdjacentHTML("beforeend", `<style>
+      .ai-page{display:flex;flex-direction:column;height:calc(100dvh - 190px);min-height:320px}
+      .ai-page .ai-log{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:10px}
+      .ai-page .ai-log>*{flex-shrink:0}
+      .ai-page .ai-form{padding:10px 0 0!important}
+      body.on-nara #naraFab,body.on-nara #naraDrawer{display:none!important}
+    </style>`);
+    document.getElementById("naraFab")?.addEventListener("click", () => setTimeout(render));
+    addEventListener("hashchange", sync);
+    sync();
+  }
+  function sync() {
+    document.body.classList.toggle("on-nara", location.hash === "#/nara");
+    setTimeout(render); // tunggu halaman tampil agar posisi gulir benar
   }
   document.addEventListener("DOMContentLoaded", chat);
-  window.MPAI = { strategi: () => strategi() };
+  window.MPAI = { strategi: () => strategi(), open: () => sync() };
 })();
