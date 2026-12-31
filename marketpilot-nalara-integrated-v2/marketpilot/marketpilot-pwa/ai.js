@@ -81,7 +81,7 @@
       const out = add("Mengetik…");
       try {
         const d = await call("chat", { pesan: text, toko: toko(), riwayat: history.slice(-6) });
-        out.textContent = d.jawaban;
+        out.classList.add("md"); out.innerHTML = window.md(d.jawaban); log.scrollTop = out.offsetTop - log.offsetTop;
         history.push({ role: "user", content: text }, { role: "assistant", content: String(d.jawaban).slice(0, 4000) });
       } catch (err) { out.textContent = err.message; }
       waiting = false;
