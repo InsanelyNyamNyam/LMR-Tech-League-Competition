@@ -149,13 +149,13 @@
       const growth = p.lastMonth > 0 ? ((p.sold - p.lastMonth) / p.lastMonth) * 100 : 0;
       const barW = (pRev / maxRev) * 100;
       return `<tr>
-        <td><b>${esc(p.name)}</b><div class="muted" style="font-size:11.5px">Jual ${rp(p.price)} · HPP ${rp(p.hpp)} · Target ${p.units || "—"}</div></td>
-        <td class="num"><input class="nl-inline-in" type="number" min="0" data-sold="${p.id}" value="${p.sold}" aria-label="Terjual ${esc(p.name)}" /></td>
-        <td class="num"><span class="nl-badge ${growth >= 0 ? "ok" : "crit"}">${growth >= 0 ? "+" : ""}${growth.toFixed(1)}%</span></td>
-        <td class="num">${rp(pRev)}</td>
-        <td class="num">${rp(pProf)}</td>
-        <td class="num">${pMar.toFixed(1)}%</td>
-        <td>
+        <td class="c-name"><div><b>${esc(p.name)}</b><div class="muted" style="font-size:11.5px">Jual ${rp(p.price)} · HPP ${rp(p.hpp)} · Target ${p.units || "—"}</div></div></td>
+        <td class="num" data-label="Terjual"><input class="nl-inline-in" type="number" min="0" data-sold="${p.id}" value="${p.sold}" aria-label="Terjual ${esc(p.name)}" /></td>
+        <td class="num" data-label="Naik/turun"><span class="nl-badge ${growth >= 0 ? "ok" : "crit"}">${growth >= 0 ? "+" : ""}${growth.toFixed(1)}%</span></td>
+        <td class="num" data-label="Omzet">${rp(pRev)}</td>
+        <td class="num" data-label="Laba kotor">${rp(pProf)}</td>
+        <td class="num" data-label="Margin">${pMar.toFixed(1)}%</td>
+        <td data-label="Kontribusi">
           <div class="nl-bar-wrap">
             <div class="nl-bar"><i style="width:${barW.toFixed(1)}%"></i></div>
             <small style="width:42px;text-align:right">${share.toFixed(1)}%</small>
@@ -185,7 +185,7 @@
           <h3>Tabel Statistik Penjualan per Produk</h3>
           <small class="muted">Ubah angka di kolom <b>Terjual</b> untuk update langsung</small>
         </div>
-        <table class="nl-table">
+        <table class="nl-table cards">
           <thead>
             <tr>
               <th>Produk</th>
@@ -214,36 +214,73 @@
     });
   }
 
-  /* ================= 2. INVENTARIS (LIVE INPUT + HARI TAHAN) ================= */
-  // draft = perubahan yang belum disimpan; tanpa draft, ambil data tersimpan.
-  function renderInventaris(draft) {
+  const UNITS = ["kg", "gram", "liter", "ml", "pcs", "pack", "botol", "sak"];
+  const query = { inv: "", prod: "" };
+  const loadInv = () => {
+    try {
+      const v = JSON.parse(localStorage.getItem(K_INV));
+      return Array.isArray(v) ? v : DEFAULT_INV; // daftar kosong tetap kosong
+    } catch {
+      return DEFAULT_INV;
+    }
+  };
+
+  // Pop up form tambah data. onSubmit menerima isian sebagai objek.
+  function formDialog(title, fields, onSubmit) {
+    const d = document.createElement("dialog");
+    d.className = "dg2 fdlg";
+    d.setAttribute("aria-label", title);
+    d.innerHTML = `<form><h2>${title}</h2>${fields}<div class="fdlg-act"><button class="btn" type="button" data-x>Batal</button><button class="btn p" type="submit">Tambah</button></div></form>`;
+    document.body.appendChild(d);
+    d.addEventListener("close", () => d.remove());
+    d.querySelector("[data-x]").addEventListener("click", () => d.close());
+    d.querySelector("form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const data = Object.fromEntries(new FormData(e.target));
+      d.close();
+      onSubmit(data);
+    });
+    d.showModal();
+  }
+
+  // Saring baris tanpa menggambar ulang, supaya isian yang belum disimpan tidak hilang.
+  function wireSearch(el, key, rowSel, nameOf) {
+    const box = el.querySelector("[data-search]");
+    const none = el.querySelector("[data-none]");
+    const apply = () => {
+      query[key] = box.value;
+      const q = box.value.trim().toLowerCase();
+      let shown = 0;
+      const rows = el.querySelectorAll(rowSel);
+      rows.forEach((r) => {
+        r.hidden = !nameOf(r).toLowerCase().includes(q);
+        if (!r.hidden) shown++;
+      });
+      none.hidden = !(rows.length && !shown);
+    };
+    box.addEventListener("input", apply);
+    apply();
+  }
+
+  /* ================= 2. INVENTARIS ================= */
+  function renderInventaris() {
     const el = document.getElementById("v-inventaris");
     if (!el) return;
-    const inv = draft || loadArr(K_INV, DEFAULT_INV);
-    el.dataset.draft = draft ? "1" : "";
-    const current = () => inv.map((i) => {
-      const inp = el.querySelector(`[data-stock="${i.id}"]`);
-      return inp ? { ...i, stock: Math.max(0, +inp.value || 0) } : i;
-    });
-    // gambar ulang tanpa menghapus isian form tambah yang sedang diketik
-    const redraw = (list) => {
-      const typed = [...el.querySelectorAll("#nlAddInvForm input")].map((x) => [x.id, x.value]);
-      renderInventaris(list);
-      typed.forEach(([id, v]) => { el.querySelector("#" + id).value = v; });
-    };
+    const inv = loadInv();
+    const commit = (list) => { save(K_INV, list); renderInventaris(); };
 
     const rows = inv.map((i) => {
       const days = i.usagePerDay > 0 ? Math.floor(i.stock / i.usagePerDay) : 99;
       const cls = i.stock <= i.min || days <= 3 ? (days <= 3 ? "crit" : "warn") : "ok";
       const lbl = cls === "crit" ? "Kritis" : cls === "warn" ? "Perlu Restock" : "Aman";
-      return `<tr>
-        <td><b>${esc(i.name)}</b></td>
-        <td class="num"><input class="nl-inline-in" type="number" step="0.1" min="0" data-stock="${i.id}" value="${i.stock}" /> ${esc(i.unit)}</td>
-        <td class="num">${i.min} ${esc(i.unit)}</td>
-        <td class="num">${i.usagePerDay} ${esc(i.unit)}/hr</td>
-        <td class="num"><b>${days >= 99 ? "—" : days + " hari"}</b></td>
-        <td><span class="nl-badge ${cls}">${lbl}</span></td>
-        <td class="num"><button class="btn s d" data-del-inv="${i.id}" type="button">&times;</button></td>
+      return `<tr data-name="${esc(i.name)}">
+        <td class="c-name"><b>${esc(i.name)}</b></td>
+        <td class="num" data-label="Stok saat ini"><span class="qty"><input class="nl-inline-in" type="number" step="any" min="0" data-stock="${esc(i.id)}" value="${i.stock}" aria-label="Stok ${esc(i.name)}" /><span>${esc(i.unit)}</span></span></td>
+        <td class="num" data-label="Batas aman">${i.min} ${esc(i.unit)}</td>
+        <td class="num" data-label="Pemakaian">${i.usagePerDay} ${esc(i.unit)}/hr</td>
+        <td class="num" data-label="Estimasi habis"><b>${days >= 99 ? "—" : days + " hari"}</b></td>
+        <td data-label="Status"><span class="nl-badge ${cls}">${lbl}</span></td>
+        <td class="num c-del"><button class="btn s d" data-del-inv="${esc(i.id)}" type="button" aria-label="Hapus ${esc(i.name)}">Hapus</button></td>
       </tr>`;
     }).join("");
 
@@ -251,59 +288,51 @@
       <div class="hd">
         <div>
           <h1>Manajemen Inventaris</h1>
-          <p class="muted" style="margin:4px 0 0">Update stok fisik bahan baku Anda—sistem menghitung estimasi hari sebelum habis secara otomatis.</p>
+          <p class="muted" style="margin:4px 0 0">Ubah stok fisik bahan baku; perubahan tersimpan otomatis dan estimasi hari sebelum habis dihitung ulang.</p>
         </div>
-        <button id="btnSaveInv" class="btn p" type="button">Simpan perubahan</button>
+        <button id="btnAddInv" class="btn p" type="button">＋ Tambah bahan</button>
       </div>
 
-      <div class="nl-card">
-        <div class="nl-card-h"><h3>Tambah Bahan Baku</h3></div>
-        <form id="nlAddInvForm" class="nl-form-grid">
-          <div><label for="niName">Nama Bahan</label><input id="niName" required placeholder="Contoh: Gula Pasir" /></div>
-          <div><label for="niStock">Stok Saat Ini</label><input id="niStock" type="number" step="0.1" min="0" required placeholder="10" /></div>
-          <div><label for="niUnit">Satuan</label><input id="niUnit" required placeholder="kg / liter / pcs" /></div>
-          <div><label for="niMin">Batas Aman</label><input id="niMin" type="number" step="0.1" min="0" required placeholder="4" /></div>
-          <div><label for="niUse">Pakai / Hari</label><input id="niUse" type="number" step="0.1" min="0.1" required placeholder="1.2" /></div>
-          <div><button class="btn p" type="submit" style="width:100%">+ Tambah</button></div>
-        </form>
-      </div>
+      <input class="lsearch" type="search" data-search placeholder="Cari bahan baku" aria-label="Cari bahan baku" value="${esc(query.inv)}" />
 
       <div class="nl-card tscroll">
-        <table class="nl-table">
+        <table class="nl-table cards">
           <thead>
             <tr><th>Bahan Baku</th><th class="num">Stok Saat Ini</th><th class="num">Batas Aman</th><th class="num">Pemakaian</th><th class="num">Est. Habis</th><th>Status</th><th class="num"></th></tr>
           </thead>
           <tbody>${rows}</tbody>
         </table>
+        ${inv.length ? "" : '<div class="nl-empty">Belum ada bahan baku. Klik "Tambah bahan".</div>'}
+        <div class="nl-empty" data-none hidden>Tidak ada bahan yang cocok.</div>
       </div>
     </div>`;
 
-    el.querySelector("#nlAddInvForm").addEventListener("submit", (e) => {
-      e.preventDefault();
-      const list = current();
-      list.push({
-        id: "i" + Date.now(),
-        name: document.getElementById("niName").value.trim(),
-        stock: +document.getElementById("niStock").value || 0,
-        unit: document.getElementById("niUnit").value.trim(),
-        min: +document.getElementById("niMin").value || 0,
-        usagePerDay: +document.getElementById("niUse").value || 0.1
-      });
-      renderInventaris(list);
-    });
+    wireSearch(el, "inv", "tbody tr", (r) => r.dataset.name);
 
-    el.querySelector("#btnSaveInv").addEventListener("click", () => {
-      save(K_INV, current());
-      renderInventaris();
+    el.querySelector("#btnAddInv").addEventListener("click", () => {
+      formDialog("Tambah bahan baku", `
+        <label>Nama bahan<input name="name" required pattern=".*\\S.*" placeholder="Contoh: Gula Pasir" /></label>
+        <label>Stok saat ini<input name="stock" type="number" inputmode="decimal" step="any" min="0" required placeholder="10" /></label>
+        <label>Satuan<select name="unit" required>${UNITS.map((u) => `<option>${u}</option>`).join("")}</select></label>
+        <label>Batas aman<input name="min" type="number" inputmode="decimal" step="any" min="0" required placeholder="4" /></label>
+        <label>Pemakaian per hari<input name="use" type="number" inputmode="decimal" step="any" min="0" required placeholder="1.2" /></label>`,
+      (v) => {
+        query.inv = "";
+        commit([...loadInv(), { id: "i" + Date.now(), name: v.name.trim(), stock: +v.stock || 0, unit: v.unit, min: +v.min || 0, usagePerDay: +v.use || 0 }]);
+      });
     });
 
     el.querySelectorAll("[data-stock]").forEach((inp) => {
-      inp.addEventListener("change", () => redraw(current()));
+      inp.addEventListener("change", () => {
+        commit(loadInv().map((i) => i.id === inp.dataset.stock ? { ...i, stock: Math.max(0, +inp.value || 0) } : i));
+      });
     });
 
     el.querySelectorAll("[data-del-inv]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        redraw(current().filter((i) => i.id !== btn.dataset.delInv));
+      btn.addEventListener("click", async () => {
+        const item = loadInv().find((i) => i.id === btn.dataset.delInv);
+        if (!item || !(await window.MPUI.ask("Hapus bahan baku?", `"${item.name}" akan dihapus dari inventaris.`, "Hapus"))) return;
+        commit(loadInv().filter((i) => i.id !== item.id));
       });
     });
   }
@@ -335,12 +364,15 @@
           <p class="muted" style="margin:4px 0 0">Satu daftar produk yang dipakai otomatis oleh <b>Analisis kompetitor</b> dan <b>Performa bisnis</b>.</p>
         </div>
         <div class="row">
-          <button id="btnAddProduct" class="btn" type="button">＋ Tambah produk</button>
-          <button id="btnSaveProducts" class="btn p" type="button">Simpan daftar</button>
+          <button id="btnAddProduct" class="btn p" type="button">＋ Tambah produk</button>
+          <button id="btnSaveProducts" class="btn" type="button">Simpan perubahan</button>
         </div>
       </div>
 
+      <input class="lsearch" type="search" data-search placeholder="Cari produk" aria-label="Cari produk" value="${esc(query.prod)}" />
+
       <section class="pnl">
+        <div class="nl-empty" data-none hidden>Tidak ada produk yang cocok.</div>
         <div id="productRows" style="display:grid;gap:8px">${rowsHtml}</div>
         <div class="muted mt" id="prodListSummary">${items.length} produk · target ${totalUnits.toLocaleString("id-ID")} unit/bln · omzet target ${rp(estRev)}</div>
       </section>
@@ -356,27 +388,31 @@
       lastMonth: Math.max(0, Number(row.dataset.lastMonth ?? row.dataset.sold ?? 0) || 0)
     }));
 
+    wireSearch(el, "prod", "#productRows .mp-row-prod", (r) => r.querySelector(".product-name").value);
+
     el.querySelector("#btnAddProduct")?.addEventListener("click", () => {
-      const wrap = el.querySelector("#productRows");
-      const n = wrap.children.length + 1;
-      const row = document.createElement("div");
-      row.className = "mp-row-prod";
-      row.dataset.prodId = "p" + Date.now();
-      row.dataset.sold = row.dataset.lastMonth = "0";
-      row.innerHTML = `<div><label>Nama produk</label><input class="product-name" value="Produk ${n}" /></div>
-        <div><label>Harga jual (Rp)</label><input class="product-price" type="number" min="0" value="25000" /></div>
-        <div><label>HPP/unit (Rp)</label><input class="product-hpp" type="number" min="0" value="9000" /></div>
-        <div><label>Target unit/bulan (opsional)</label><input class="product-units" type="number" min="0" placeholder="Opsional" /></div>
-        <button class="btn d remove-product" type="button" aria-label="Hapus produk">×</button>`;
-      wrap.appendChild(row);
-      el.dataset.draft = "1";
+      formDialog("Tambah produk", `
+        <label>Nama produk<input name="name" required pattern=".*\\S.*" placeholder="Contoh: Es Kopi Susu" /></label>
+        <label>Harga jual (Rp)<input name="price" type="number" inputmode="numeric" min="0" required placeholder="25000" /></label>
+        <label>HPP per unit (Rp)<input name="hpp" type="number" inputmode="numeric" min="0" required placeholder="9000" /></label>
+        <label>Target unit per bulan (opsional)<input name="units" type="number" inputmode="numeric" min="0" /></label>`,
+      (v) => {
+        query.prod = "";
+        syncCatalog([...readDomRows(), { id: "p" + Date.now(), name: v.name.trim(), price: +v.price || 0, hpp: +v.hpp || 0, units: +v.units || 0, sold: 0, lastMonth: 0 }]);
+        renderHarga();
+      });
     });
 
-    el.querySelector("#productRows")?.addEventListener("click", (e) => {
+    el.querySelector("#productRows")?.addEventListener("click", async (e) => {
       const del = e.target.closest(".remove-product");
-      if (!del || el.querySelectorAll("#productRows .mp-row-prod").length <= 1) return;
-      del.closest(".mp-row-prod").remove();
-      el.dataset.draft = "1";
+      if (!del) return;
+      if (el.querySelectorAll("#productRows .mp-row-prod").length <= 1) return window.MPUI.toast("Minimal harus ada satu produk.", true);
+      const row = del.closest(".mp-row-prod");
+      const name = row.querySelector(".product-name").value.trim() || "Produk ini";
+      if (!(await window.MPUI.ask("Hapus produk?", `"${name}" akan dihapus dari daftar.`, "Hapus"))) return;
+      row.remove();
+      syncCatalog(readDomRows());
+      renderHarga();
     });
 
     el.querySelector("#btnSaveProducts")?.addEventListener("click", () => {
