@@ -13,13 +13,13 @@ const NAV = [["beranda", "Beranda", "Beranda", '<path d="M3 11l9-8 9 8v10H3z"/>'
   ["performa", "Performa bisnis", "Performa", '<path d="M3 17l6-6 4 4 8-8"/>'],
   ["inventaris", "Inventaris", "Stok", '<path d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>'],
   ["harga", "List produk", "Produk", '<path d="M20 12l-8 8-8-8V4h8l8 8z"/>'],
-  ["strategi", "Strategi AI", "Strategi", '<circle cx="12" cy="12" r="9"/><path d="M9 12l2 2 4-4"/>'], ["akun", "Akun", "Akun", '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 15-5 16 0"/>']];
+  ["strategi", "Strategi AI", "Strategi", '<circle cx="12" cy="12" r="9"/><path d="M9 12l2 2 4-4"/>'], ["nara", "Nara AI", "Nara", '<path d="M4 5h16v11H9l-5 4z"/>'], ["akun", "Akun", "Akun", '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 15-5 16 0"/>']];
 const LBL = Object.fromEntries(NAV.map((n) => [n[0], n[1]]));
 const LOGO = '<svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#101828" stroke="#344054"/><circle cx="16" cy="16" r="9" fill="none" stroke="#22D3EE" stroke-width="2.4"/><circle cx="16" cy="16" r="3.2" fill="#635BFF"/></svg>MarketPilot';
 ["logoA", "logoO", "logoS", "logoT"].forEach((id) => { const el = $(id); if (el) el.innerHTML = LOGO; });
 $("sideNav").innerHTML = NAV.map((n) => `<a href="#/${n[0]}" data-nav="${n[0]}">${ico(n[3])}${n[1]}</a>`).join("");
 
-const MOBILE_MAIN = ["beranda", "analisis", "laporan", "akun"];
+const MOBILE_MAIN = ["beranda", "analisis", "laporan", "nara", "akun"];
 const mobileLinks = NAV.filter((n) => MOBILE_MAIN.includes(n[0])).map((n) => `<a href="#/${n[0]}" data-nav="${n[0]}">${ico(n[3])}${n[2]}</a>`).join("");
 const moreBtn = `<button type="button" id="bNavMore" aria-expanded="false" aria-controls="sideDrawer">${ico('<path d="M4 6h16M4 12h16M4 18h16"/>')}<span>Menu</span></button>`;
 $("bNav").innerHTML = mobileLinks + moreBtn;
@@ -114,7 +114,7 @@ $("pwTog").onclick = () => { const p = $("a_pw"), show = p.type === "password"; 
 function logout() { S.x("user"); location.hash = "#/masuk"; route(); }
 const confirmLogout = () => ask("Keluar dari MarketPilot?", "Profil usaha dan laporan tetap tersimpan di perangkat ini.", "Keluar").then((ok) => ok && logout());
 $("mLogout").onclick = () => { closeMenus(); confirmLogout(); }; $("aLogout").onclick = confirmLogout;
-$("aReset").onclick = () => ask("Hapus semua data di perangkat ini?", "Profil usaha, laporan, dan pengaturan akan dihapus. Tindakan ini tidak bisa dibatalkan.", "Hapus data").then((ok) => { if (ok) { ["user", "biz", "reps", "photo", "nt", "form_peluang", "tour", "products", "ai_strategy", "history"].forEach(S.x); ["nl_sales_v2", "nl_inv_v2", "nl_dec_v2"].forEach((k) => localStorage.removeItem(k)); toast("Data di perangkat ini sudah dihapus."); logout(); } });
+$("aReset").onclick = () => ask("Hapus semua data di perangkat ini?", "Profil usaha, laporan, dan pengaturan akan dihapus. Tindakan ini tidak bisa dibatalkan.", "Hapus data").then((ok) => { if (ok) { ["user", "biz", "reps", "photo", "nt", "form_peluang", "tour", "products", "ai_strategy", "history", "chat"].forEach(S.x); ["nl_sales_v2", "nl_inv_v2", "nl_dec_v2"].forEach((k) => localStorage.removeItem(k)); toast("Data di perangkat ini sudah dihapus."); logout(); } });
 
 const TYPES = ["Toko fisik", "Online", "Keduanya"];
 $("o_cat").innerHTML = $("categorySelect").innerHTML;
@@ -405,7 +405,7 @@ $("s_save").onclick = () => {
 };
 
 /* ---------- router ---------- */
-const VIEW = { beranda: renderHome, analisis: enterTool, wawasan: renderInsights, laporan: renderReports, performa: () => window.Nalara?.onRoute("performa"), inventaris: () => window.Nalara?.onRoute("inventaris"), harga: () => window.Nalara?.onRoute("harga"), strategi: () => window.Nalara?.onRoute("strategi"), akun: renderAccount };
+const VIEW = { beranda: renderHome, analisis: enterTool, wawasan: renderInsights, laporan: renderReports, performa: () => window.Nalara?.onRoute("performa"), inventaris: () => window.Nalara?.onRoute("inventaris"), harga: () => window.Nalara?.onRoute("harga"), strategi: () => window.Nalara?.onRoute("strategi"), nara: () => window.MPAI?.open(), akun: renderAccount };
 function route() {
   let r = location.hash.replace(/^#\/?/, "").split("?")[0], u = user(), b = biz();
   if (!u) r = r === "daftar" ? "daftar" : "masuk";
