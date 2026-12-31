@@ -66,3 +66,48 @@ input[type=range]{accent-color:var(--acc);min-height:32px}
   #v-beranda .page>:first-child{padding:20px;background-image:radial-gradient(circle at 100% 0,#F5A524 0 44px,#0F766E 45px 90px,transparent 91px)}
   .hd .btn,.empty2 .btn{flex:1 1 auto}
 }
+
+/* daftar, pencarian, dan pop up tambah */
+.lsearch{width:100%;max-width:420px}
+.qty{display:inline-flex;align-items:center;gap:10px}
+.nl-table th,.nl-table td{padding:14px 12px}
+.mp-row-prod{gap:14px!important;padding:16px!important}
+.mp-row-prod label{margin-bottom:6px}
+.fdlg{width:min(440px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;border-radius:20px}
+.fdlg form{display:flex;flex-direction:column;gap:14px}
+.fdlg label{display:flex;flex-direction:column;gap:6px;margin:0;font-size:.88rem}
+.fdlg-act{display:flex;justify-content:flex-end;gap:10px;margin-top:4px}
+.row{flex-wrap:wrap}
+
+/* ponsel */
+@media(max-width:900px){
+  html,body{overflow-x:clip}
+  .shell,.mainc,.view,.page{min-width:0;max-width:100%}
+  body{line-height:1.6}
+  .page{padding:18px 14px 24px;gap:18px}
+  .mainc{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+  .page .muted,.page small,.page label,.nl-kpi small{font-size:.875rem;line-height:1.55}
+  .nl-kpi .trend,.nl-badge{font-size:.8rem}
+  .hd{flex-direction:column;align-items:stretch;gap:14px}
+  .hd .row{width:100%;gap:10px}
+  .hd .btn{white-space:normal;text-align:center}
+  .nl-grid{grid-template-columns:1fr}
+  .lsearch{max-width:none}
+  .bnav a,.bnav button{font-size:.7rem;min-height:52px}
+  .tbl{min-width:640px}
+
+  /* tabel menjadi kartu: satu baris = satu kartu */
+  .nl-card.tscroll:has(.cards){overflow:visible}
+  .nl-table.cards,.nl-table.cards tbody,.nl-table.cards tr,.nl-table.cards td{display:block;width:100%}
+  .nl-table.cards thead{display:none}
+  .nl-table.cards tr{padding:14px 0;border-bottom:1px solid var(--line)}
+  .nl-table.cards tr:last-child{border-bottom:0}
+  .nl-table.cards td{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:7px 0;border:0;text-align:right;font-size:.95rem}
+  .nl-table.cards td[data-label]::before{content:attr(data-label);color:var(--mute);font-size:.875rem;text-align:left}
+  .nl-table.cards td.c-name{justify-content:flex-start;text-align:left;font-size:1.05rem}
+  .nl-table.cards td.c-del{justify-content:flex-start}
+  .nl-table.cards .nl-bar-wrap{flex:1;max-width:60%}
+}
+@media(max-width:560px){
+  .mp-row-prod{grid-template-columns:1fr!important}
+}
