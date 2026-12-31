@@ -66,6 +66,8 @@ function ask(title, text, ok) {
   return new Promise((res) => { const d = $("dlgC"); $("dlgT").textContent = title; $("dlgP").textContent = text; $("dlgOk").textContent = ok; d.returnValue = ""; d.onclose = () => res(d.returnValue === "ok"); d.showModal(); });
 }
 
+window.MPUI = { ask, toast }; // dipakai juga oleh nalara.js
+
 function closeMenus() { qa(".menu").forEach((m) => { m.hidden = true; }); qa(".mwrap > button").forEach((b) => b.setAttribute("aria-expanded", "false")); }
 function wireMenu(btn, menu) { btn.addEventListener("click", (e) => { e.stopPropagation(); const open = menu.hidden; closeMenus(); if (open) { menu.hidden = false; btn.setAttribute("aria-expanded", "true"); } }); }
 wireMenu($("pBtn"), $("pMenu")); wireMenu($("bellBtn"), $("bellMenu"));
@@ -377,6 +379,7 @@ $("v-laporan").addEventListener("click", (e) => {
   if (e.target.closest("[data-pdf]")) { document.body.classList.add("printing"); print(); }
 });
 addEventListener("afterprint", () => document.body.classList.remove("printing"));
+$("tbq").addEventListener("input", () => { repQ = $("tbq").value.trim(); renderReports(); });
 $("tbSearch").addEventListener("submit", (e) => { e.preventDefault(); repQ = $("tbq").value.trim(); if (location.hash === "#/laporan") renderReports(); else location.hash = "#/laporan"; });
 
 /* akun */
@@ -464,7 +467,7 @@ function route() {
     scanDirty() || (savedInputs !== undefined && JSON.stringify(readPeluang()) !== savedInputs);
   const viewDirty = (id) => {
     const el = $(id);
-    return !!el && (el.dataset.draft === "1" || [...el.querySelectorAll("input")].some((i) => i.value !== i.defaultValue));
+    return !!el && (el.dataset.draft === "1" || [...el.querySelectorAll("input:not([type=search])")].some((i) => i.value !== i.defaultValue));
   };
   const pages = {
     analisis: analisisDirty,
