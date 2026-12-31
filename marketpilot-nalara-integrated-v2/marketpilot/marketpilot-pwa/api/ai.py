@@ -63,4 +63,4 @@ async def strategy(req: Req):
 
 @router.post("/chat")
 async def chat(req: Req):
-    return {"jawaban": await ask(req, "Jawab ringkas tanpa markdown. Bila di luar topik usaha, tolak sopan dalam satu kalimat dan ajak kembali ke topik toko.")}
+    return {"jawaban": await ask(req, "Jawab ringkas, boleh pakai markdown (tebal, daftar, tabel kecil maksimal 3 kolom), tanpa rumus LaTeX. Bila di luar topik usaha, tolak sopan dalam satu kalimat dan ajak kembali ke topik toko.")}
