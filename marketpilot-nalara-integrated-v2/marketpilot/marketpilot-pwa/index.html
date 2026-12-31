@@ -78,6 +78,11 @@ body.on-nara #v-nara.on{flex:1;min-height:0;display:flex;flex-direction:column}
 body.on-nara #v-nara .ai-page{flex:1;height:auto;min-height:0;padding-bottom:12px}
 body.on-nara .foot{flex-shrink:0;padding-top:10px;padding-bottom:10px;text-align:center}
 </style>
+<style>
+/* sidebar bisa digulir di desktop dan HP */
+#sideDrawer{height:100vh;height:100dvh;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+#sideDrawer>*,#sideNav>*{flex-shrink:0}
+</style>
 </head>
 <body>
 <a class="skip" href="#main">Lewati ke konten</a>
