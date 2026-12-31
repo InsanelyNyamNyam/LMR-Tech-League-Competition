@@ -149,7 +149,7 @@
       const growth = p.lastMonth > 0 ? ((p.sold - p.lastMonth) / p.lastMonth) * 100 : 0;
       const barW = (pRev / maxRev) * 100;
       return `<tr>
-        <td><b>${esc(p.name)}</b><div class="muted" style="font-size:11.5px">Jual ${rp(p.price)} · HPP ${rp(p.hpp)} · Target ${p.units}</div></td>
+        <td><b>${esc(p.name)}</b><div class="muted" style="font-size:11.5px">Jual ${rp(p.price)} · HPP ${rp(p.hpp)} · Target ${p.units || "—"}</div></td>
         <td class="num"><input class="nl-inline-in" type="number" min="0" data-sold="${p.id}" value="${p.sold}" aria-label="Terjual ${esc(p.name)}" /></td>
         <td class="num"><span class="nl-badge ${growth >= 0 ? "ok" : "crit"}">${growth >= 0 ? "+" : ""}${growth.toFixed(1)}%</span></td>
         <td class="num">${rp(pRev)}</td>
@@ -320,7 +320,7 @@
         <div><label>Nama produk</label><input class="product-name" value="${esc(p.name)}" placeholder="Produk ${idx + 1}" /></div>
         <div><label>Harga jual (Rp)</label><input class="product-price" type="number" min="0" value="${p.price}" /></div>
         <div><label>HPP/unit (Rp)</label><input class="product-hpp" type="number" min="0" value="${p.hpp}" /></div>
-        <div><label>Target unit/bulan</label><input class="product-units" type="number" min="0" value="${p.units}" /></div>
+        <div><label>Target unit/bulan (opsional)</label><input class="product-units" type="number" min="0" value="${p.units || ""}" placeholder="Opsional" /></div>
         <button class="btn d remove-product" type="button" aria-label="Hapus produk">×</button>
       </div>
     `).join("");
@@ -362,11 +362,11 @@
       const row = document.createElement("div");
       row.className = "mp-row-prod";
       row.dataset.prodId = "p" + Date.now();
-      row.dataset.sold = row.dataset.lastMonth = "100";
+      row.dataset.sold = row.dataset.lastMonth = "0";
       row.innerHTML = `<div><label>Nama produk</label><input class="product-name" value="Produk ${n}" /></div>
         <div><label>Harga jual (Rp)</label><input class="product-price" type="number" min="0" value="25000" /></div>
         <div><label>HPP/unit (Rp)</label><input class="product-hpp" type="number" min="0" value="9000" /></div>
-        <div><label>Target unit/bulan</label><input class="product-units" type="number" min="0" value="100" /></div>
+        <div><label>Target unit/bulan (opsional)</label><input class="product-units" type="number" min="0" placeholder="Opsional" /></div>
         <button class="btn d remove-product" type="button" aria-label="Hapus produk">×</button>`;
       wrap.appendChild(row);
       el.dataset.draft = "1";
