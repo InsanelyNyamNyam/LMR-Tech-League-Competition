@@ -14,7 +14,7 @@
     return [...el.querySelectorAll("[data-sold]")].map((inp) => {
       const row = inp.closest("tr"), m = row.textContent.match(/Jual\s*Rp\s*([\d.]+).*?HPP\s*Rp\s*([\d.]+)/);
       const num = (s) => Number((s || "0").replace(/\./g, ""));
-      return { id: inp.dataset.sold, name: row.querySelector("b").textContent, price: num(m?.[1]), hpp: num(m?.[2]), sold: +inp.value || 0, last: (() => {
+      return { id: inp.dataset.sold, name: row.querySelector("b").textContent, price: num(m?.[1]), hpp: num(m?.[2]), target: num(row.textContent.match(/Target\s*([\d.]+)/)?.[1]), sold: +inp.value || 0, last: (() => {
         const s = (get("nl_sales_v2") || []).find((x) => x.id === inp.dataset.sold);
         const g = parseFloat(row.querySelector(".nl-badge")?.textContent) || 0;
         return s?.lastMonth ?? Math.round((+inp.value || 0) / (1 + g / 100));
@@ -57,6 +57,12 @@
       const pct = ((v - prev) / prev) * 100;
       return `<small style="display:block;color:${pct >= 0 ? "#10b981" : "#ef4444"}">${pct >= 0 ? "▲" : "▼"} ${Math.abs(pct).toFixed(1)}%</small>`;
     };
+    // produk yang penjualannya mencapai target / produk yang punya target
+    const achieved = (m) => {
+      const goal = chosen.filter((p) => p.target > 0 && (m === cur || history[m]?.[p.id] != null));
+      if (!goal.length || demo) return "—";
+      return `${goal.filter((p) => (m === cur ? p.sold : history[m][p.id]) >= p.target).length}/${goal.length} produk`;
+    };
     const bar = (k, d, i) => { const v = d.v[k] || 0; return `<div style="flex:1;max-width:44px;height:100%;display:flex;flex-direction:column;justify-content:flex-end" title="${METRIC[k]} ${label(d.m)}: ${d.v[k] == null ? "belum ada data" : fmt(k, v)}">
       <small style="font-size:10px;white-space:nowrap">${d.v[k] == null ? "" : short(k, v)}</small>
       <div class="mp-bar" style="animation-delay:${i * 90}ms;height:${v > 0 ? (v / (k === "unit" ? unit : rupiah)) * 80 : 0}%;background:${COLOR[k]};border-radius:6px 6px 0 0"></div></div>`; };
@@ -76,8 +82,8 @@
       ${keys.length === 3 ? `<small class="muted">Tinggi batang unit memakai skala sendiri, terpisah dari Rupiah.</small>` : ""}
       </div>`);
     page.insertAdjacentHTML("beforeend", `<div id="mpHist" class="nl-card">
-      <div class="tscroll"><table class="nl-table"><thead><tr><th>Bulan</th>${keys.map((k) => `<th class="num">${METRIC[k]}</th>`).join("")}</tr></thead>
-        <tbody>${data.map((d, i) => ({ d, i })).filter(({ d }) => d.v[keys[0]] != null).reverse().map(({ d, i }) => `<tr><td>${label(d.m)}</td>${keys.map((k) => `<td class="num">${fmt(k, d.v[k])}${change(k, i)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
+      <div class="tscroll"><table class="nl-table"><thead><tr><th>Bulan</th>${keys.map((k) => `<th class="num">${METRIC[k]}</th>`).join("")}<th class="num">Target Tercapai</th></tr></thead>
+        <tbody>${data.map((d, i) => ({ d, i })).filter(({ d }) => d.v[keys[0]] != null).reverse().map(({ d, i }) => `<tr><td>${label(d.m)}</td>${keys.map((k) => `<td class="num">${fmt(k, d.v[k])}${change(k, i)}</td>`).join("")}<td class="num">${achieved(d.m)}</td></tr>`).join("")}</tbody></table></div>
       <small class="muted">Omzet dan laba dihitung dengan harga dan HPP saat ini.</small></div>`);
 
     const box = page.querySelector("#mpChart");
