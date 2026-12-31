@@ -94,7 +94,7 @@ input[type=range]{accent-color:var(--acc);min-height:32px}
   .nl-grid{grid-template-columns:1fr}
   .lsearch{max-width:none}
   .bnav a,.bnav button{font-size:.7rem;min-height:52px}
-  .tbl{min-width:640px}
+  #rTbl table.tbl{min-width:640px}
 
   /* tabel menjadi kartu: satu baris = satu kartu */
   .nl-card.tscroll:has(.cards){overflow:visible}
