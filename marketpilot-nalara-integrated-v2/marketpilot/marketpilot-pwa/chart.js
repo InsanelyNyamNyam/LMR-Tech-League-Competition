@@ -78,28 +78,14 @@
     page.insertAdjacentHTML("beforeend", `<div id="mpHist" class="nl-card">
       <div class="tscroll"><table class="nl-table"><thead><tr><th>Bulan</th>${keys.map((k) => `<th class="num">${METRIC[k]}</th>`).join("")}</tr></thead>
         <tbody>${data.map((d, i) => ({ d, i })).filter(({ d }) => d.v[keys[0]] != null).reverse().map(({ d, i }) => `<tr><td>${label(d.m)}</td>${keys.map((k) => `<td class="num">${fmt(k, d.v[k])}${change(k, i)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
-      <form id="cForm" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px">
-        <b style="width:100%">Isi penjualan bulan sebelumnya</b>
-        <input name="m" type="month" required max="${ym(new Date(now.getFullYear(), now.getMonth() - 1, 1))}" aria-label="Bulan">
-        <select name="p" aria-label="Produk yang diisi">${list.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("")}</select>
-        <input name="u" type="number" min="0" required placeholder="Unit terjual" aria-label="Unit terjual">
-        <button class="btn p">Simpan</button>
-      </form>
       <small class="muted">Omzet dan laba dihitung dengan harga dan HPP saat ini.</small></div>`);
 
-    const box = page.querySelector("#mpChart"), form = page.querySelector("#cForm");
+    const box = page.querySelector("#mpChart");
     const sc = box.querySelector(".mp-scroll");
     if (sc) sc.scrollLeft = sc.scrollWidth; // mulai dari bulan terbaru
     box.querySelector("#cMetric").onchange = (e) => { metric = e.target.value; draw(); };
     box.querySelector("#cPick").onchange = (e) => { pick = e.target.value; draw(); };
     box.querySelector("#cDemo").onclick = () => { demo = !demo; draw(); };
-    form.onsubmit = (e) => {
-      e.preventDefault();
-      const f = new FormData(form), h = get(KEY) || {}, m = f.get("m");
-      if (!/^\d{4}-\d{2}$/.test(m) || m >= cur) return;
-      (h[m] ||= {})[f.get("p")] = Math.max(0, +f.get("u") || 0);
-      put(h); demo = false; draw();
-    };
   }
 
   document.addEventListener("DOMContentLoaded", () => {
