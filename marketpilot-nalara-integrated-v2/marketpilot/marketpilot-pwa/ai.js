@@ -2,7 +2,41 @@
   const get = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const AREA = ["Penjualan & Promosi", "Harga & Produk", "Stok & Operasional"];
-  const STAT = { approved: "Disetujui", snoozed: "Ditunda", rejected: "Ditolak" };
+  const STAT = { approved: "Disetujui", rejected: "Ditolak" };
+
+  /* ---- simulasi what-if: hitungan lokal, tanpa request AI ---- */
+  const sim = [{ a: 10, b: 0 }, { a: 5, b: -3 }, { a: 0 }];
+  const SLIDERS = [
+    [["a", "Unit terjual naik (%)", 0, 100, 5], ["b", "Biaya promosi (Rp)", 0, 5000000, 50000]],
+    [["a", "Perubahan harga (%)", -30, 30, 1], ["b", "Perubahan unit terjual (%)", -50, 50, 1]],
+    [["a", "Perubahan pemakaian bahan (%)", -50, 100, 5]]
+  ];
+  const rp = (n) => (n < 0 ? "-" : "") + "Rp" + Math.abs(Math.round(n)).toLocaleString("id-ID");
+
+  function result(i) {
+    const t = toko(), v = sim[i];
+    if (i === 2) {
+      const rows = t.stok.filter((x) => x.usagePerDay > 0).map((x) => {
+        const now = Math.floor(x.stock / x.usagePerDay), next = Math.floor(x.stock / (x.usagePerDay * (1 + v.a / 100)));
+        return `<li>${esc(x.name)}: ${now} → <b>${next} hari</b></li>`;
+      });
+      return rows.length ? `Perkiraan stok habis:<ul>${rows.join("")}</ul>` : "Simpan data stok di menu Inventaris untuk memakai simulasi ini.";
+    }
+    let omzet = 0, laba = 0, omzet2 = 0, laba2 = 0;
+    t.produk.forEach((p) => {
+      const unit = p.terjual ?? p.target ?? 0, price = i === 1 ? p.harga * (1 + v.a / 100) : p.harga, unit2 = unit * (1 + (i === 1 ? v.b : v.a) / 100);
+      omzet += p.harga * unit; laba += (p.harga - p.hpp) * unit;
+      omzet2 += price * unit2; laba2 += (price - p.hpp) * unit2;
+    });
+    if (i === 0) laba2 -= v.b;
+    const line = (name, x, y) => `<div>${name}: ${rp(x)} → <b>${rp(y)}</b> <span style="color:${y >= x ? "#10b981" : "#ef4444"}">(${y >= x ? "+" : ""}${rp(y - x)})</span></div>`;
+    return line("Omzet", omzet, omzet2) + line(i === 0 ? "Laba setelah promosi" : "Laba kotor", laba, laba2);
+  }
+
+  const whatIf = (i) => `<details data-sim="${i}" ${sim[i].open ? "open" : ""}><summary><b>Simulasi What-If</b></summary>
+    ${SLIDERS[i].map(([k, name, min, max, step]) => `<label style="display:block;margin-top:8px">${name}: <b data-val="${k}">${sim[i][k].toLocaleString("id-ID")}</b>
+      <input type="range" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${sim[i][k]}" style="width:100%"></label>`).join("")}
+    <div data-out>${result(i)}</div><small class="muted">Hitungan dari angka yang kamu pilih, bukan prediksi.</small></details>`;
   let busy = false, draft = "";
 
   // hanya data yang benar-benar disimpan pengguna; data contoh tidak dikirim
@@ -10,7 +44,7 @@
     const sales = get("nl_sales_v2") || [], rep = (get("mp_reps") || [])[0];
     return {
       profil: get("mp_biz"),
-      strategi: get("mp_ai_strategy"),
+      strategi: get("mp_ai_strategy")?.kartu?.map((k, i) => ({ bidang: AREA[i], ...k })) ?? null,
       produk: (get("mp_products") || []).slice(0, 30).map((p) => {
         const s = sales.find((x) => x.id === p.id);
         return { nama: p.name, harga: p.price, hpp: p.hpp, target: p.units, terjual: s?.sold ?? null, bulanLalu: s?.lastMonth ?? null };
@@ -41,8 +75,10 @@
       ${last ? `<p class="muted">Permintaan: ${esc(last.q)}</p><div class="nl-agent-grid">${last.kartu.map((k, i) => `<div class="nl-agent">
         <div class="role">${AREA[i]}</div><h4>${esc(k.judul)}</h4><p class="muted">${esc(k.alasan)}</p>
         <ul>${k.langkah.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
-        <div class="nl-actions">${[["approved", "Setujui"], ["snoozed", "Tunda"], ["rejected", "Tolak"]].map(([v, t]) => `<button type="button" class="btn s ${k.status === v ? "p" : ""}" data-i="${i}" data-v="${v}">${t}</button>`).join("")}</div>
-        ${k.status ? `<small>Status: ${STAT[k.status]}</small>` : ""}</div>`).join("")}</div>` : ""}</div>`;
+        ${whatIf(i)}
+        <div class="nl-actions">${[["approved", "Setujui"], ["rejected", "Tolak"], ["ignore", "Abaikan"]].map(([v, t]) => `<button type="button" class="btn s ${k.status === v ? "p" : ""}" data-i="${i}" data-v="${v}">${t}</button>`).join("")}</div>
+        ${STAT[k.status] ? `<small>Status: ${STAT[k.status]}</small>` : ""}
+        ${k.status === "rejected" ? `<button type="button" class="btn s p" data-rev="${i}">Revisi</button>` : ""}</div>`).join("")}</div>` : ""}</div>`;
     const q = el.querySelector("#aiQ");
     q.oninput = () => { draft = q.value; };
     el.querySelector("#aiGo").onclick = async () => {
@@ -57,8 +93,25 @@
       } catch (e) { note = e.message; }
       busy = false; strategi(note);
     };
+    el.querySelectorAll("[data-sim]").forEach((box) => {
+      const i = +box.dataset.sim;
+      box.ontoggle = () => { sim[i].open = box.open; };
+      box.querySelectorAll("[data-k]").forEach((inp) => { inp.oninput = () => {
+        sim[i][inp.dataset.k] = +inp.value;
+        box.querySelector(`[data-val="${inp.dataset.k}"]`).textContent = (+inp.value).toLocaleString("id-ID");
+        box.querySelector("[data-out]").innerHTML = result(i);
+      }; });
+    });
+    el.querySelectorAll("[data-rev]").forEach((b) => { b.onclick = () => {
+      location.hash = "#/nara";
+      setTimeout(() => {
+        const input = document.querySelector("#v-nara .ai-form input");
+        if (input) { input.value = `Revisi strategi ${AREA[b.dataset.rev]}`; input.focus(); }
+      }, 100);
+    }; });
     el.querySelectorAll("[data-v]").forEach((b) => { b.onclick = () => {
-      last.kartu[b.dataset.i].status = b.dataset.v;
+      if (b.dataset.v === "ignore") delete last.kartu[b.dataset.i].status;
+      else last.kartu[b.dataset.i].status = b.dataset.v;
       localStorage.setItem("mp_ai_strategy", JSON.stringify(last)); strategi();
     }; });
   }
