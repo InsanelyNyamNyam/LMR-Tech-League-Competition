@@ -11,23 +11,27 @@
     ["strategi", "Tulis masalahmu, lalu AI menyusun 3 strategi."],
     ["akun", "Ubah data akunmu di sini."],
     ["#bellBtn", "Notifikasi muncul di sini."],
-    ["#naraFab", "Tanya Nara, asisten AI, soal tokomu."]
+    ["nara", "Tanya Nara, asisten AI, soal tokomu."]
   ];
   const css = `#tour{position:fixed;inset:0;z-index:10000}
   #tour .hole{position:fixed;border:2px solid #22d3ee;border-radius:12px;box-shadow:0 0 0 9999px rgba(0,0,0,.72)}
   #tour svg{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;stroke:#22d3ee;fill:#22d3ee;stroke-width:2}
   #tour .card{position:fixed;width:min(290px,calc(100vw - 24px));box-sizing:border-box;padding:16px;border-radius:14px;background:#fff;color:#111827;font-size:14px;line-height:1.5}
   #tour .card p{margin:6px 0 12px}
-  #tour .card div{display:flex;justify-content:space-between;gap:8px}
+  #tour .card div{display:flex;justify-content:flex-end;gap:8px}
   #tour button{border:0;border-radius:8px;padding:8px 14px;cursor:pointer;font:inherit;background:#e5e7eb;color:#111827}
   #tour button.next{background:#0F766E;color:#fff}`;
   let i = 0, root = null;
   const clamp = (v, a, b) => Math.max(a, Math.min(v, b));
   const seen = (el) => { if (!el) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight; };
 
+  // Di ponsel, halaman yang tidak ada di menu bawah ditunjukkan lewat side menu.
+  const viaDrawer = (key) => key[0] !== "#" && seen(document.getElementById("bNav")) && !document.querySelector(`#bNav a[href="#/${key}"]`);
+
   function target(key) {
     if (key[0] === "#") return document.querySelector(key);
     location.hash = "#/" + key;
+    if (viaDrawer(key)) return document.querySelector(`#sideNav a[href="#/${key}"]`);
     const nav = [...document.querySelectorAll(`#sideNav a[href="#/${key}"], #bNav a[href="#/${key}"]`)].find(seen);
     return nav || document.querySelector(`#v-${key} h1`);
   }
@@ -59,12 +63,22 @@
     root.querySelector("small").textContent = `Langkah ${i + 1}/${STEPS.length}`;
     root.querySelector("p").textContent = STEPS[i][1];
     root.querySelector(".next").textContent = i === STEPS.length - 1 ? "Selesai" : "Selanjutnya";
-    target(STEPS[i][0]);
-    setTimeout(() => { place(); root?.querySelector(".next").focus({ preventScroll: true }); }, 250);
+    const step = i, key = STEPS[i][0];
+    target(key);
+    // tunggu pindah halaman (yang menutup drawer), baru buka/tutup drawer, lalu sorot
+    setTimeout(() => {
+      if (!root || step !== i) return;
+      window.MPUI.drawer(viaDrawer(key));
+      setTimeout(() => {
+        if (!root || step !== i) return;
+        place(); root.querySelector(".next").focus({ preventScroll: true });
+      }, 300);
+    }, 80);
   }
 
   function end() {
     root?.remove(); root = null;
+    window.MPUI.drawer(false);
     try { localStorage.setItem("mp_tour", "1"); } catch {}
     location.hash = "#/beranda";
   }
@@ -76,9 +90,9 @@
     root.id = "tour";
     root.setAttribute("role", "dialog");
     root.setAttribute("aria-modal", "true");
-    root.innerHTML = `<div class="hole"></div><svg></svg><div class="card"><small></small><p></p><div><button type="button" class="skip">Lewati</button><button type="button" class="next">Selanjutnya</button></div></div>`;
+    root.innerHTML = `<div class="hole"></div><svg></svg><div class="card"><small></small><p></p><div><button type="button" class="lewati">Lewati</button><button type="button" class="next">Selanjutnya</button></div></div>`;
     document.body.appendChild(root);
-    root.querySelector(".skip").onclick = end;
+    root.querySelector(".lewati").onclick = end;
     root.querySelector(".next").onclick = () => { if (++i >= STEPS.length) end(); else show(); };
     show();
   }
