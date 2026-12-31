@@ -67,6 +67,17 @@
   }
 </style>
 <style>.bnav{grid-template-columns:repeat(6,1fr)!important}</style>
+<style>
+.foot-ai{display:none}
+body.on-nara .foot-bps{display:none}
+body.on-nara .foot-ai{display:inline}
+/* halaman Nara: setinggi layar, keterangan AI menempel di bawah */
+body.on-nara .mainc{height:100vh;height:100dvh;min-height:0;box-sizing:border-box}
+body.on-nara .mainc>main{flex:1;min-height:0;display:flex;flex-direction:column}
+body.on-nara #v-nara.on{flex:1;min-height:0;display:flex;flex-direction:column}
+body.on-nara #v-nara .ai-page{flex:1;height:auto;min-height:0;padding-bottom:12px}
+body.on-nara .foot{flex-shrink:0;padding-top:10px;padding-bottom:10px;text-align:center}
+</style>
 </head>
 <body>
 <a class="skip" href="#main">Lewati ke konten</a>
@@ -376,7 +387,7 @@
         <section class="pnl row" style="gap:10px;flex-wrap:wrap"><button class="btn d" id="aLogout" type="button">Keluar</button><button class="btn" id="aReset" type="button">Hapus data di perangkat ini</button></section>
       </div></section>
     </main>
-    <footer class="foot">Layanan ini menggunakan API Badan Pusat Statistik (BPS). Analisis di aplikasi ini diolah MarketPilot dan bukan produk resmi BPS.</footer>
+    <footer class="foot"><span class="foot-bps">Layanan ini menggunakan API Badan Pusat Statistik (BPS). Analisis di aplikasi ini diolah MarketPilot dan bukan produk resmi BPS.</span><span class="foot-ai">Nara adalah asisten AI dan bisa keliru. Periksa lagi angka dan sarannya sebelum mengambil keputusan. Pesan dan data tokomu dikirim ke layanan AI untuk menyusun jawaban.</span></footer>
   </div>
   <nav class="bnav" id="bNav" aria-label="Menu utama (ponsel)"></nav>
 </div>
