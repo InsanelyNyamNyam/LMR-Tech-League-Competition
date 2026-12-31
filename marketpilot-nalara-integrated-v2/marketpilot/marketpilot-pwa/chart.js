@@ -35,7 +35,7 @@
     const last12 = Array.from({ length: 12 }, (_, i) => ym(new Date(now.getFullYear(), now.getMonth() - 11 + i, 1)));
     const prevM = last12[10];
     history[prevM] = { ...Object.fromEntries(list.map((p) => [p.id, p.last])), ...history[prevM] };
-    const months = demo ? last12 : [...new Set([...Object.keys(history), cur])].sort();
+    const months = demo ? last12 : [...new Set([...Object.keys(history), ...last12])].sort();
     const chosen = list.filter((p) => !pick || p.id === pick);
     const value = (m, mi, metric) => {
       const rec = m === cur ? Object.fromEntries(list.map((p) => [p.id, p.sold])) : history[m];
@@ -69,7 +69,7 @@
         <button id="cDemo" type="button" class="btn s">${demo ? "Tampilkan data asli" : "Lihat data contoh"}</button>
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:12px;font-size:12px">${keys.map((k) => `<span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${COLOR[k]}"></i> ${METRIC[k]}</span>`).join("")}</div>
-      <div style="overflow-x:auto"><div style="display:flex;align-items:flex-end;justify-content:space-around;gap:16px;height:240px;min-width:${data.length * (keys.length * 40 + 16)}px;padding-top:12px">
+      <div class="mp-scroll" style="overflow-x:auto"><div style="display:flex;align-items:flex-end;justify-content:space-around;gap:8px;height:240px;min-width:${data.length * (keys.length * 26 + 12)}px;padding-top:12px">
         ${data.map((d, i) => `<div style="flex:1;height:100%;display:flex;flex-direction:column;text-align:center">
           <div style="flex:1;min-height:0;display:flex;justify-content:center;gap:3px">${keys.map((k) => bar(k, d, i)).join("")}</div><span style="font-size:11px">${label(d.m)}</span></div>`).join("")}
       </div></div>
@@ -88,6 +88,8 @@
       <small class="muted">Omzet dan laba dihitung dengan harga dan HPP saat ini.</small></div>`);
 
     const box = page.querySelector("#mpChart"), form = page.querySelector("#cForm");
+    const sc = box.querySelector(".mp-scroll");
+    if (sc) sc.scrollLeft = sc.scrollWidth; // mulai dari bulan terbaru
     box.querySelector("#cMetric").onchange = (e) => { metric = e.target.value; draw(); };
     box.querySelector("#cPick").onchange = (e) => { pick = e.target.value; draw(); };
     box.querySelector("#cDemo").onclick = () => { demo = !demo; draw(); };
