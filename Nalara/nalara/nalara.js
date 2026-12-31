@@ -311,14 +311,14 @@
 
     el.querySelector("#btnAddInv").addEventListener("click", () => {
       formDialog("Tambah bahan baku", `
-        <label>Nama bahan<input name="name" required pattern=".*\\S.*" placeholder="Contoh: Gula Pasir" /></label>
+        <label>Nama bahan<input name="label" required pattern=".*\\S.*" placeholder="Contoh: Gula Pasir" /></label>
         <label>Stok saat ini<input name="stock" type="number" inputmode="decimal" step="any" min="0" required placeholder="10" /></label>
         <label>Satuan<select name="unit" required>${UNITS.map((u) => `<option>${u}</option>`).join("")}</select></label>
         <label>Batas aman<input name="min" type="number" inputmode="decimal" step="any" min="0" required placeholder="4" /></label>
         <label>Pemakaian per hari<input name="use" type="number" inputmode="decimal" step="any" min="0" required placeholder="1.2" /></label>`,
       (v) => {
         query.inv = "";
-        commit([...loadInv(), { id: "i" + Date.now(), name: v.name.trim(), stock: +v.stock || 0, unit: v.unit, min: +v.min || 0, usagePerDay: +v.use || 0 }]);
+        commit([...loadInv(), { id: "i" + Date.now(), name: v.label.trim(), stock: +v.stock || 0, unit: v.unit, min: +v.min || 0, usagePerDay: +v.use || 0 }]);
       });
     });
 
@@ -392,13 +392,13 @@
 
     el.querySelector("#btnAddProduct")?.addEventListener("click", () => {
       formDialog("Tambah produk", `
-        <label>Nama produk<input name="name" required pattern=".*\\S.*" placeholder="Contoh: Es Kopi Susu" /></label>
+        <label>Nama produk<input name="label" required pattern=".*\\S.*" placeholder="Contoh: Es Kopi Susu" /></label>
         <label>Harga jual (Rp)<input name="price" type="number" inputmode="numeric" min="0" required placeholder="25000" /></label>
         <label>HPP per unit (Rp)<input name="hpp" type="number" inputmode="numeric" min="0" required placeholder="9000" /></label>
         <label>Target unit per bulan (opsional)<input name="units" type="number" inputmode="numeric" min="0" /></label>`,
       (v) => {
         query.prod = "";
-        syncCatalog([...readDomRows(), { id: "p" + Date.now(), name: v.name.trim(), price: +v.price || 0, hpp: +v.hpp || 0, units: +v.units || 0, sold: 0, lastMonth: 0 }]);
+        syncCatalog([...readDomRows(), { id: "p" + Date.now(), name: v.label.trim(), price: +v.price || 0, hpp: +v.hpp || 0, units: +v.units || 0, sold: 0, lastMonth: 0 }]);
         renderHarga();
       });
     });
