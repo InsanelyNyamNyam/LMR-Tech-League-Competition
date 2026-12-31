@@ -1,5 +1,5 @@
 const V = "marketpilot-v12-ai";
-const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./demography.js", "./app.css", "./tool.js", "./app.js", "./nalara.css", "./nalara.js", "./ai.js", "./guide.js", "./icons/icon-192.png", "./icons/icon-512.png"];
+const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./demography.js", "./app.css", "./tool.js", "./app.js", "./nalara.css", "./nalara.js", "./ai.js", "./guide.js", "chart.js", "./icons/icon-192.png", "./icons/icon-512.png"];
 const CDN = ["unpkg.com", "fonts.googleapis.com", "fonts.gstatic.com"];
 
 self.addEventListener("install", (e) => {
