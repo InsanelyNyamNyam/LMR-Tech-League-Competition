@@ -98,6 +98,19 @@ document.addEventListener("click", (e) => {
   map?.closeInfoWindow?.();
 });
 
+// titik toko sendiri (warna sama dengan peta Beranda)
+function storeMarkers() {
+  let b = null;
+  try { b = JSON.parse(localStorage.getItem("mp_biz")); } catch {}
+  const lat = parseFloat(b?.lat), lon = parseFloat(b?.lon);
+  return Number.isNaN(lat) || Number.isNaN(lon) ? [] : [{ lat, lon, title: b.name || "Lokasi usaha", color: "#22D3EE" }];
+}
+function showStore() {
+  if (location.hash === "#/analisis" && !state.competitors.length) map?.setMarkers(storeMarkers());
+}
+addEventListener("hashchange", () => setTimeout(showStore, 300));
+addEventListener("load", () => setTimeout(showStore, 800));
+
 function renderCompetitors(places) {
   state.competitors = places;
   if ($("competitorList")) $("competitorList").innerHTML = "";
@@ -109,7 +122,7 @@ function renderCompetitors(places) {
   map?.setRadius(state.radius);
 
   if (!places.length) {
-    map?.clearMarkers();
+    map?.setMarkers(storeMarkers());
     hideSelectedBox();
     if ($("competitorList")) {
       $("competitorList").innerHTML = '<div class="empty">Tidak ada kompetitor ditemukan dalam radius ini.</div>';
@@ -132,7 +145,7 @@ function renderCompetitors(places) {
           <a href="${pin}" target="_blank" rel="noopener noreferrer" style="background:#5b6a64;color:#fff;text-decoration:none;padding:4px 8px;border-radius:6px;font-size:.75rem;text-align:center">Pin koordinat ↗</a></div></div>`,
         onClick: () => selectCompetitor(p)
       };
-    })
+    }).concat(storeMarkers())
   );
 
   places.forEach((p) => {
