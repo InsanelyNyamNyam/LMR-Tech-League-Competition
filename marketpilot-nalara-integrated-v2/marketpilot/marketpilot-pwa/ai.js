@@ -65,7 +65,7 @@
   function chat() {
     const drawer = document.getElementById("naraDrawer");
     drawer.insertAdjacentHTML("beforeend", `<div id="aiLog" class="nara-body" aria-live="polite"></div>
-      <form id="aiForm" style="display:flex;gap:6px;padding:10px"><input id="aiIn" maxlength="500" required aria-label="Pesan untuk Nara" placeholder="Tanya soal tokomu…" style="flex:1;min-width:0"><button class="btn p">Kirim</button></form>`);
+      <form id="aiForm" style="display:flex;gap:6px;padding:10px"><input id="aiIn" autocomplete="off" maxlength="500" required aria-label="Pesan untuk Nara" placeholder="Tanya soal tokomu…" style="flex:1;min-width:0"><button class="btn p">Kirim</button></form>`);
     const log = drawer.querySelector("#aiLog"), form = drawer.querySelector("#aiForm"), input = drawer.querySelector("#aiIn"), history = [];
     const add = (text, me) => {
       const d = document.createElement("div");
