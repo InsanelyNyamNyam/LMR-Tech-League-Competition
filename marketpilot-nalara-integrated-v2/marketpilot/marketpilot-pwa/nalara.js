@@ -134,25 +134,6 @@
     return { items, rev, cost, profit, margin, units, aov, revGrowth };
   }
 
-  function updateNaraTips() {
-    const body = document.getElementById("naraBody");
-    if (!body) return;
-    const { items, rev, margin, revGrowth } = getTotals();
-    const inv = loadArr(K_INV, DEFAULT_INV);
-    const crit = inv.filter((i) => i.usagePerDay > 0 && (i.stock / i.usagePerDay) <= 4);
-    const top = [...items].sort((a, b) => (b.price * b.sold) - (a.price * a.sold))[0];
-
-    const tips = [
-      `<b>Ringkasan Live:</b> Omzet tercatat <b>${rp(rev)}</b> (${revGrowth >= 0 ? "+" : ""}${revGrowth.toFixed(1)}% vs bln lalu) dengan margin kotor <b>${margin.toFixed(1)}%</b>.`,
-      top ? `<b>Menu Juara:</b> <i>${esc(top.name)}</i> menyumbang omzet terbesar (${rp(top.price * top.sold)}). Pertimbangkan bundling untuk dongkrak AOV.` : "",
-      crit.length
-        ? `<b>Peringatan Stok:</b> ${crit.map((c) => `<b>${esc(c.name)}</b> (~${Math.floor(c.stock / c.usagePerDay)} hari)`).join(", ")} segera habis.`
-        : `<b>Stok Aman:</b> Semua bahan baku berada di atas ambang kritis 4 hari.`
-    ].filter(Boolean);
-
-    body.innerHTML = tips.map((t) => `<div class="nara-tip">${t}</div>`).join("");
-  }
-
   /* ================= 1. PERFORMA BISNIS (TANPA INPUT PRODUK) ================= */
   function renderPerforma() {
     const el = document.getElementById("v-performa");
@@ -229,7 +210,6 @@
         );
         syncCatalog(list);
         renderPerforma();
-        updateNaraTips();
       });
     });
   }
@@ -315,7 +295,6 @@
     el.querySelector("#btnSaveInv").addEventListener("click", () => {
       save(K_INV, current());
       renderInventaris();
-      updateNaraTips();
     });
 
     el.querySelectorAll("[data-stock]").forEach((inp) => {
@@ -402,7 +381,6 @@
 
     el.querySelector("#btnSaveProducts")?.addEventListener("click", () => {
       syncCatalog(readDomRows());
-      updateNaraTips();
       renderHarga();
     });
   }
@@ -413,16 +391,12 @@
     const fab = document.getElementById("naraFab");
     const drw = document.getElementById("naraDrawer");
     const cls = document.getElementById("naraClose");
-    const body = drw ? drw.querySelector(".nara-body") : null;
-    if (body && !body.id) body.id = "naraBody";
-    updateNaraTips();
     if (!fab || !drw) return;
-    fab.addEventListener("click", () => { drw.hidden = !drw.hidden; if (!drw.hidden) updateNaraTips(); });
+    fab.addEventListener("click", () => { drw.hidden = !drw.hidden; });
     if (cls) cls.addEventListener("click", () => { drw.hidden = true; });
   }
 
   window.addEventListener("mp:products-updated", () => {
-    updateNaraTips();
     if (document.getElementById("v-performa")?.classList.contains("on")) renderPerforma();
   });
 
@@ -432,7 +406,6 @@
       if (r === "inventaris") renderInventaris();
       if (r === "harga") renderHarga();
       if (r === "strategi") renderStrategi();
-      updateNaraTips();
     },
     init: setupNara
   };
