@@ -66,7 +66,7 @@ function ask(title, text, ok) {
   return new Promise((res) => { const d = $("dlgC"); $("dlgT").textContent = title; $("dlgP").textContent = text; $("dlgOk").textContent = ok; d.returnValue = ""; d.onclose = () => res(d.returnValue === "ok"); d.showModal(); });
 }
 
-window.MPUI = { ask, toast }; // dipakai juga oleh nalara.js
+window.MPUI = { ask, toast, drawer: toggleDrawer }; // dipakai juga oleh nalara.js
 
 function closeMenus() { qa(".menu").forEach((m) => { m.hidden = true; }); qa(".mwrap > button").forEach((b) => b.setAttribute("aria-expanded", "false")); }
 function wireMenu(btn, menu) { btn.addEventListener("click", (e) => { e.stopPropagation(); const open = menu.hidden; closeMenus(); if (open) { menu.hidden = false; btn.setAttribute("aria-expanded", "true"); } }); }
