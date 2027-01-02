@@ -431,7 +431,7 @@ function route() {
 /* ---------- input "Peluang dan harga" tersimpan + peringatan belum disimpan ---------- */
 {
   const KEY = "mp_form_peluang";
-  const FIELDS = ["capitalInput", "employeeSalaryInput", "variableExtraInput"];
+  const FIELDS = ["capitalInput", "employeeSalaryInput", "variableExtraInput", "targetMarginInput"];
   const values = (sel) => [...document.querySelectorAll(sel)].map((el) => el.value);
 
   // ---------- Analisis kompetitor: peluang dan harga ----------
@@ -446,7 +446,7 @@ function route() {
   function writePeluang(data) {
     const wrap = $("fixedCostRows");
     if (!wrap || !Array.isArray(data?.fields) || !Array.isArray(data?.costs)) return;
-    FIELDS.forEach((id, i) => { if ($(id)) $(id).value = data.fields[i] ?? ""; });
+    FIELDS.forEach((id, i) => { if ($(id)) $(id).value = data.fields[i] ?? $(id).defaultValue; });
     wrap.querySelectorAll(".mp-row-cost").forEach((row) => row.remove());
     data.costs.forEach(([name, amount]) => {
       $("btnAddFixedCost")?.click();

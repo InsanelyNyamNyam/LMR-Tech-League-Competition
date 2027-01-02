@@ -395,7 +395,7 @@
         <label>Nama produk<input name="label" required pattern=".*\\S.*" placeholder="Contoh: Es Kopi Susu" /></label>
         <label>Harga jual (Rp)<input name="price" type="number" inputmode="numeric" min="0" required placeholder="25000" /></label>
         <label>HPP per unit (Rp)<input name="hpp" type="number" inputmode="numeric" min="0" required placeholder="9000" /></label>
-        <label>Target unit per bulan (opsional)<input name="units" type="number" inputmode="numeric" min="0" /></label>`,
+        <label>Target unit per bulan<input name="units" type="number" inputmode="numeric" min="1" required placeholder="100" /></label>`,
       (v) => {
         query.prod = "";
         syncCatalog([...readDomRows(), { id: "p" + Date.now(), name: v.label.trim(), price: +v.price || 0, hpp: +v.hpp || 0, units: +v.units || 0, sold: 0, lastMonth: 0 }]);

@@ -54,6 +54,14 @@
     })).filter((p) => p.price > 0 && p.units > 0);
   }
 
+  const clamp = (v) => Math.max(0, Math.min(100, v));
+
+  // Produk tanpa target unit tidak bisa dihitung; beri tahu pengguna, jangan diam-diam.
+  function excludedProducts() {
+    const raw = window.MPProducts?.load?.() || [];
+    return raw.filter((p) => !(Number(p.price) > 0 && Number(p.units ?? p.sold ?? 0) > 0)).map((p) => p.name || "Tanpa nama");
+  }
+
   function renderAnalysisProductSummary() {
     const el = $("analysisProdSummary");
     if (!el) return;
@@ -96,42 +104,64 @@
     const breakEvenUnits = contribution > 0 ? fixedCost / contribution : null;
     const payback = monthlyOperatingProfit > 0 ? capital / monthlyOperatingProfit : null;
 
-    const n = (state.competitors || []).length;
-    const d = typeof densityOf === "function" ? densityOf(n) : 0;
-    const lvl = typeof levelOf === "function" ? levelOf(d) : "–";
-    const competitionScore = Math.max(0, Math.min(100, 100 - d * 12));
+    // Harga per produk: biaya tetap dibagi sebanding biaya variabel tiap produk.
+    const marginInput = Number($("targetMarginInput")?.value);
+    const targetMargin = Math.max(0, Math.min(80, Number.isFinite(marginInput) ? marginInput : 20)) / 100;
+    const totalVariable = products.reduce((a, p) => a + (p.hpp + extraVariable) * p.units, 0);
+    const roundUp = (v) => Math.ceil(v / 500 - 1e-9) * 500;
+    const pricing = products.map((p) => {
+      const floor = totalVariable > 0 ? (p.hpp + extraVariable) * (1 + fixedCost / totalVariable) : fixedCost / totalUnits;
+      const suggested = roundUp(floor / (1 - targetMargin));
+      const status = p.price < floor ? "Belum menutup biaya" : p.price < floor / (1 - targetMargin) ? "Di bawah target margin" : "Memenuhi target";
+      return { name: p.name, price: p.price, floor: Math.ceil(floor), suggested, status };
+    });
+    const needRaise = pricing.filter((p) => p.status !== "Memenuhi target").length;
 
+    // Persaingan: 100 bila kosong, 50 pada 8 kompetitor/km², turun terus tanpa mentok di 0.
+    const scanned = !!state.scanned;
+    const capped = !!state.capped;
+    const n = scanned ? (state.competitors || []).length : 0;
+    const d = scanned && typeof densityOf === "function" ? densityOf(n) : null;
+    const lvl = d === null ? null : capped && d < 8 ? "Tidak pasti" : typeof levelOf === "function" ? levelOf(d) : null;
+    const competitionScore = d === null || (capped && d < 8) ? 50 : 100 / (1 + d / 8);
+
+    // Pasar: skala logaritmik, 10 ribu orang target = 0, 2 juta = 100 (tingkat kabupaten/kota).
     let marketScore = 50;
     let dInfo = null;
     if (state.demo && typeof targetRange === "function") {
       const t = targetRange();
       const sg = MPDemo.segmentStats(state.demo, t.lo, t.hi);
-      marketScore = Math.max(0, Math.min(100, Math.round(25 + 25 * Math.log10(Math.max(1, sg.count) / 1000 + 1))));
+      marketScore = clamp((Math.log10(Math.max(1, sg.count) / 10000) / Math.log10(200)) * 100);
       dInfo = { label: t.label, count: sg.count, share: +sg.share.toFixed(1) };
     }
 
-    const marginScore = Math.max(0, Math.min(100, (grossMargin / 60) * 100));
-    const contributionScore = Math.max(0, Math.min(100, (contributionMargin / 40) * 100));
-    const bepScore = breakEvenUnits === null ? 0 : Math.max(0, Math.min(100, 100 - (breakEvenUnits / Math.max(1, totalUnits)) * 50));
-    const financeScore = marginScore * 0.4 + contributionScore * 0.35 + bepScore * 0.25;
-    const score = Math.round(Math.max(0, Math.min(100, marketScore * 0.4 + competitionScore * 0.3 + financeScore * 0.3)));
+    // Keuangan: dinilai dari laba. Impas atau rugi = 0.
+    const profitMargin = revenue > 0 ? monthlyOperatingProfit / revenue : 0;
+    const safety = breakEvenUnits === null ? 0 : (totalUnits - breakEvenUnits) / totalUnits;
+    const profitable = monthlyOperatingProfit > 0;
+    const financeScore = !profitable ? 0 :
+      clamp((profitMargin / 0.2) * 100) * 0.4 +
+      clamp((safety / 0.4) * 100) * 0.3 +
+      clamp(((36 - payback) / 24) * 100) * 0.3;
 
-    const price = {
-      min: Math.round(weightedHpp * 1.25),
-      optimal: Math.round(weightedPrice),
-      max: Math.round(weightedPrice * 1.15),
-    };
+    let score = Math.round(clamp(marketScore * 0.25 + competitionScore * 0.35 + financeScore * 0.4));
+    if (!profitable) score = Math.min(score, 40);
+
+    const weighted = (key) => Math.round(products.reduce((a, p, i) => a + pricing[i][key] * p.units, 0) / totalUnits);
+    const price = { min: weighted("floor"), optimal: weighted("suggested"), max: Math.max(Math.round(weightedPrice), weighted("suggested")) };
     const paybackText = payback === null ? "Belum tercapai" : payback > 60 ? ">60 bulan" : payback.toFixed(1) + " bulan";
 
     state.score = score;
     state.priceRange = price;
     state.metrics = {
       competitors: n,
-      density_per_km2: +d.toFixed(2),
+      density_per_km2: d === null ? null : +d.toFixed(2),
       competition_level: lvl,
       payback_months: payback === null ? null : +payback.toFixed(1),
       product_analysis: {
         products,
+        pricing,
+        target_margin_percent: targetMargin * 100,
         total_units: totalUnits,
         weighted_average_price: +weightedPrice.toFixed(2),
         weighted_average_hpp: +weightedHpp.toFixed(2),
@@ -149,7 +179,7 @@
         market_potential: +marketScore.toFixed(1),
         competition: +competitionScore.toFixed(1),
         financial_feasibility: +financeScore.toFixed(1),
-        weights: { market_potential: 0.4, competition: 0.3, financial_feasibility: 0.3 },
+        weights: { market_potential: 0.25, competition: 0.35, financial_feasibility: 0.4 },
       },
       demographic_target: dInfo,
     };
@@ -157,26 +187,40 @@
     if (typeof updateMarketKpis === "function") updateMarketKpis();
     if ($("kpiScore")) $("kpiScore").textContent = `${score} / 100`;
     if ($("meter")) $("meter").style.width = score + "%";
-    if ($("kpiPriceRange")) $("kpiPriceRange").textContent = idr(weightedPrice);
+    if ($("kpiPriceRange")) $("kpiPriceRange").textContent = needRaise ? `${needRaise} dari ${products.length} perlu naik` : "Sudah memenuhi";
     if ($("kpiPayback")) $("kpiPayback").textContent = paybackText;
+    if (!scanned) {
+      if ($("kpiDensity")) $("kpiDensity").textContent = "–";
+      if ($("kpiLevel")) $("kpiLevel").textContent = "–";
+    } else {
+      if (capped && $("kpiCompetitors")) $("kpiCompetitors").textContent = n + "+";
+      if ($("kpiLevel")) $("kpiLevel").textContent = lvl;
+    }
 
+    const excluded = excludedProducts();
     const bd = $("scoreBreakdown");
     if (bd) {
       bd.style.display = "block";
-      bd.innerHTML = `<div><span>Market potential (40%)</span><b>${marketScore.toFixed(1)}/100</b></div>
-        <div><span>Competition (30%) · ${d.toFixed(1)} kompetitor/km²</span><b>${competitionScore.toFixed(1)}/100</b></div>
-        <div><span>Financial feasibility (30%)</span><b>${financeScore.toFixed(1)}/100</b></div>
-        <div><span>Rata-rata tertimbang harga jual</span><b>${idr(weightedPrice)}</b></div>
-        <div><span>Rata-rata tertimbang HPP</span><b>${idr(weightedHpp)}</b></div>
-        <div><span>Gross margin</span><b>${grossMargin.toFixed(1)}%</b></div>
-        <div><span>Contribution margin</span><b>${contributionMargin.toFixed(1)}%</b></div>
-        <div><span>Estimasi BEP</span><b>${breakEvenUnits === null ? "Tidak tercapai" : Math.ceil(breakEvenUnits).toLocaleString("id-ID") + " unit/bulan"}</b></div>
-        <div><span>Estimasi laba operasional/bulan</span><b>${idr(monthlyOperatingProfit)}</b></div>
-        <div class="tot"><span>Opportunity Score</span><span>${score}/100</span></div>
-        <span class="note">Berdasarkan ${products.length} produk dan ${totalUnits.toLocaleString("id-ID")} unit target/bulan.${dInfo ? ` Target demografi ${esc(dInfo.label)}: ${MPDemo.fmtCount(dInfo.count)} jiwa (${dInfo.share}%).` : " Data demografi belum tersedia; komponen pasar memakai skor netral 50/100."}</span>`;
+      const row = (a, b) => `<div><span>${a}</span><b>${b}</b></div>`;
+      bd.innerHTML =
+        row("Potensi pasar (25%)", `${marketScore.toFixed(0)}/100`) +
+        row(`Persaingan (35%) · ${d === null ? "belum dipindai" : d.toFixed(1) + (capped ? "+" : "") + " kompetitor/km²"}`, `${competitionScore.toFixed(0)}/100`) +
+        row("Kelayakan keuangan (40%)", `${financeScore.toFixed(0)}/100`) +
+        row("Margin kontribusi", `${contributionMargin.toFixed(1)}%`) +
+        row("Titik impas (BEP)", breakEvenUnits === null ? "Tidak tercapai" : Math.ceil(breakEvenUnits).toLocaleString("id-ID") + " unit/bulan") +
+        row("Estimasi laba operasional/bulan", idr(monthlyOperatingProfit)) +
+        `<div class="tot"><span>Skor peluang</span><span>${score}/100</span></div>` +
+        `<p><b>Cek harga per produk</b> (target margin laba ${Math.round(targetMargin * 100)}%)</p>` +
+        pricing.map((p) => row(`${esc(p.name)}<br><small>Sekarang ${idr(p.price)} · impas ${idr(p.floor)} · ${p.status}</small>`, `<span style="white-space:nowrap;margin-left:12px">Saran ≥ ${idr(p.suggested)}</span>`)).join("") +
+        `<span class="note">Perkiraan kasar, bukan jaminan. Dianggap semua target unit terjual, belum termasuk pajak. Harga dihitung dari biaya kamu, belum membandingkan harga kompetitor.` +
+        `${profitable ? "" : " Karena belum untung, skor dibatasi maksimal 40."}` +
+        `${scanned ? "" : " Kompetitor belum dipindai, jadi persaingan memakai nilai netral 50."}` +
+        `${capped ? " Hasil peta mencapai batas, jumlah asli bisa lebih banyak." : ""}` +
+        `${dInfo ? ` Pasar: ${MPDemo.fmtCount(dInfo.count)} jiwa usia ${esc(dInfo.label)} se-kabupaten/kota, bukan hanya di radiusmu.` : " Data BPS belum diambil, jadi pasar memakai nilai netral 50."}` +
+        `${excluded.length ? ` Tidak dihitung karena harga atau target unit kosong: ${esc(excluded.join(", "))}.` : ""}</span>`;
     }
     if (typeof setStatus === "function") {
-      setStatus(`Opportunity Score ${score}/100 · market ${marketScore.toFixed(0)} · competition ${competitionScore.toFixed(0)} · finance ${financeScore.toFixed(0)}.`);
+      setStatus(`Skor peluang ${score}/100 · pasar ${marketScore.toFixed(0)} · persaingan ${competitionScore.toFixed(0)} · keuangan ${financeScore.toFixed(0)}.`);
     }
   }
 

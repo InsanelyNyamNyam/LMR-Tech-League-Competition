@@ -1,4 +1,4 @@
-const V = "nalara-v3";
+const V = "nalara-v6";
 const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./demography.js", "./app.css", "./tool.js", "./app.js", "./nalara.css", "./nalara.js", "./ai.js", "./guide.js", "chart.js", "./md.js", "./theme.css", "./ui.js", "./icons/icon-192.png", "./icons/icon-512.png"];
 const CDN = ["unpkg.com", "fonts.googleapis.com", "fonts.gstatic.com"];
 

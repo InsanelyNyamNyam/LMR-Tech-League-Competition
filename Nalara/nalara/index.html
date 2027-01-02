@@ -285,6 +285,7 @@ body.on-nara .foot{flex-shrink:0;padding-top:10px;padding-bottom:10px;text-align
       <div><label for="capitalInput">Modal awal (Rp)</label><input id="capitalInput" type="number" min="0" step="50000" value="25000000" /></div>
       <div><label for="employeeSalaryInput">Total gaji seluruh pegawai / bulan (Rp)</label><input id="employeeSalaryInput" type="number" min="0" step="100000" value="4000000" /></div>
       <div><label for="variableExtraInput">Biaya variabel tambahan / unit (Rp)</label><input id="variableExtraInput" type="number" min="0" step="500" value="2000" /></div>
+      <div><label for="targetMarginInput">Target margin laba (%)</label><input id="targetMarginInput" type="number" min="0" max="80" step="1" value="20" /></div>
     </div>
     <div class="mp-box">
       <div class="row" style="justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
@@ -315,7 +316,7 @@ body.on-nara .foot{flex-shrink:0;padding-top:10px;padding-bottom:10px;text-align
       <div class="kpi"><small>Kepadatan</small><b id="kpiDensity">–</b></div>
       <div class="kpi"><small>Persaingan</small><b id="kpiLevel">–</b></div>
       <div class="kpi"><small>Skor peluang</small><b id="kpiScore">– / 100</b><span class="meter"><i id="meter"></i></span></div>
-      <div class="kpi"><small>Harga rekomendasi</small><b id="kpiPriceRange">–</b></div>
+      <div class="kpi"><small>Cek harga</small><b id="kpiPriceRange">–</b></div>
       <div class="kpi"><small>Balik modal</small><b id="kpiPayback">–</b></div>
     </div>
     <div id="scoreBreakdown" class="bd" style="display:none"></div>

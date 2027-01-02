@@ -341,7 +341,7 @@ $("btnScanOverpass")?.addEventListener("click", async () => {
   if (Number.isNaN(state.lat) || Number.isNaN(state.lon)) return showError("Koordinat belum valid. Klik “Cari titik” terlebih dahulu.");
   syncRegion();
 
-  const ql = `[out:json][timeout:60];(node${tag}(around:${state.radius},${state.lat},${state.lon});way${tag}(around:${state.radius},${state.lat},${state.lon}););out center 100;`;
+  const ql = `[out:json][timeout:60];(node${tag}(around:${state.radius},${state.lat},${state.lon});way${tag}(around:${state.radius},${state.lat},${state.lon}););out center ${MAX_COMPETITORS};`;
   const ctrl = new AbortController();
   state.activeController = ctrl;
   const btn = $("btnScanOverpass");
@@ -371,10 +371,16 @@ $("btnScanOverpass")?.addEventListener("click", async () => {
         lon
       };
     }).filter(Boolean);
+    state.scanned = true;
+    state.capped = (json.elements || []).length >= MAX_COMPETITORS;
     renderCompetitors(places);
+    if (state.capped) $("kpiCompetitors") && ($("kpiCompetitors").textContent = MAX_COMPETITORS + "+");
+    if (state.score !== null) window.MPOpportunity?.calcOpportunity?.();
     setStatus(`Selesai: ${places.length} kompetitor ditemukan dalam ${((Date.now() - t0) / 1000).toFixed(1)} detik.`);
   } catch (err) {
     const cancelled = err.name === "AbortError";
+    state.scanned = false;
+    state.capped = false;
     renderCompetitors([]);
     showError(cancelled
       ? "Pemindaian dibatalkan."
@@ -389,6 +395,7 @@ $("btnScanOverpass")?.addEventListener("click", async () => {
   }
 });
 
+const MAX_COMPETITORS = 1000; // batas hasil peta; bila tercapai, jumlah asli bisa lebih banyak
 const areaKm2 = () => Math.PI * Math.pow(state.radius / 1000, 2);
 const densityOf = (n) => n / areaKm2();
 const levelOf = (d) => d < 3 ? "Rendah" : d < 8 ? "Sedang" : "Tinggi";
